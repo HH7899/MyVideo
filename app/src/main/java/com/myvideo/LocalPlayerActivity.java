@@ -8,7 +8,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Log;
 import android.view.Gravity;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -262,8 +261,6 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
         }
         try {
             File f = resolveFile();
-            Log.i("MV", "startPlay uri=" + uri + " resolved=" + (f == null ? "null" : f.getAbsolutePath())
-                    + (f == null ? "" : (" exists=" + f.exists() + " len=" + f.length())));
             if (f != null && (!f.exists() || f.length() <= 0)) {
                 Util.toast(this, "文件已不存在或为空");
                 h.postDelayed(new Runnable() {
@@ -303,7 +300,6 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
             mp.setOnErrorListener(new MediaPlayer.OnErrorListener() {
                 @Override
                 public boolean onError(MediaPlayer player, int what, int extra) {
-                    Log.e("MV", "player onError what=" + what + " extra=" + extra);
                     Util.toast(LocalPlayerActivity.this, "这个文件播放不了（可能是加密分片）");
                     h.postDelayed(new Runnable() {
                         @Override
@@ -315,7 +311,6 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
             mp.setDataSource(this, uri);
             mp.prepareAsync();
         } catch (Exception e) {
-            Log.e("MV", "setDataSource/prepare failed", e);
             Util.toast(this, "打开失败：" + e.getMessage());
             release();
             h.postDelayed(new Runnable() {
