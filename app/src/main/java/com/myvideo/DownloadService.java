@@ -304,7 +304,7 @@ public class DownloadService extends Service {
                 throw new Exception("视频数据过小，可能是加密分片或错误页");
             }
             sink.finish(true);
-            File f = finalizePart(task, ext);
+            File f = remuxOrFinalize(task, ext);
             task.savedPath = f == null ? null : f.getAbsolutePath();
         } catch (Throwable t) {
             sink.finish(false);
@@ -929,6 +929,28 @@ public class DownloadService extends Service {
         return finalizePart(task, ".ts");
     }
 
+    /** 直链产物：已是 mp4/音频直接收尾；其余容器先尝试重封装为 mp4，失败回退原后缀 */
+    private File remuxOrFinalize(DlManager.Task task, String ext) {
+        if (ext.equals(".mp4") || ext.equals(".m4a") || ext.equals(".mp3")) {
+            return finalizePart(task, ext);
+        }
+        File part = new File(task.partPath);
+        if (part.exists()) {
+            File mp4 = DlFiles.uniqueFinal(this, task.displayName(), ".mp4");
+            try {
+                if (Mp4Muxer.remux(part.getAbsolutePath(), mp4.getAbsolutePath()) && mp4.length() >= MIN_VALID_BYTES) {
+                    part.delete();
+                    task.savedPath = mp4.getAbsolutePath();
+                    task.ext = ".mp4";
+                    return mp4;
+                }
+                mp4.delete();
+            } catch (Throwable t) {
+                Log.w(TAG, "remux to mp4 failed, keep " + ext, t);
+            }
+        }
+        return finalizePart(task, ext);
+    }
     /* ---------------- 通知 ---------------- */
 
     private void createChannel() {

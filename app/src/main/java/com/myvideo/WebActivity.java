@@ -935,8 +935,9 @@ public class WebActivity extends Activity implements JsBridge.Listener {
     }
 
     private void grabTitle(final String url) {
-        String js = "(function(){"
+        final String js = "(function(){"
                 + "function meta(n){var m=document.querySelector('meta[property=\"'+n+'\"]')||document.querySelector('meta[name=\"'+n+'\"]');return m?(m.content||''):'';}"
+                + "try{if(window.__dbTitle){var d=window.__dbTitle();if(d&&String(d).trim().length>=2)return String(d).trim();}}catch(e){}"
                 + "var t=document.title||'';"
                 + "if(!t||t.trim().length<2){t=meta('og:title')||meta('twitter:title')||'';}"
                 + "if(!t||t.trim().length<2){var h=document.querySelector('h1');if(h)t=h.textContent||'';}"
@@ -953,6 +954,26 @@ public class WebActivity extends Activity implements JsBridge.Listener {
                 Store.updateHistoryTitle(WebActivity.this, url, t);
             }
         });
+        // SPA 站点标题常在 JS 渲染后才出现，延迟再抓一次
+        web.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (web == null) {
+                    return;
+                }
+                web.evaluateJavascript(js, new ValueCallback<String>() {
+                    @Override
+                    public void onReceiveValue(String value) {
+                        String t = unquote(value);
+                        if (t.length() < 2) {
+                            return;
+                        }
+                        pageTitle = t;
+                        Store.updateHistoryTitle(WebActivity.this, url, t);
+                    }
+                });
+            }
+        }, 1200);
     }
 
     /* ---------------- 视频列表 ---------------- */
