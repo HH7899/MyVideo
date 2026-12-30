@@ -425,6 +425,8 @@ public class NetPlayerActivity extends Activity {
                 o.put("autoFull", Store.getAutoFull(NetPlayerActivity.this));
                 o.put("hideProgress", Store.getHideProgress(NetPlayerActivity.this));
                 o.put("binge", Store.getBinge(NetPlayerActivity.this));
+                o.put("headSec", Store.getHeadSec(NetPlayerActivity.this));
+                o.put("tailSec", Store.getTailSec(NetPlayerActivity.this));
                 o.put("local", localPath.length() > 0);
                 return o.toString();
             } catch (Exception e) {
@@ -436,6 +438,16 @@ public class NetPlayerActivity extends Activity {
         public void saveProgress(String pageUrl, String t, double pos, double dur) {
             String histKey = localPath.length() > 0 ? localPath : pageUrl;
             Store.putHistory(NetPlayerActivity.this, t, histKey, pos, dur);
+        }
+
+        @JavascriptInterface
+        public void setHeadSec(int sec) {
+            Store.setHeadSec(NetPlayerActivity.this, sec);
+        }
+
+        @JavascriptInterface
+        public void setTailSec(int sec) {
+            Store.setTailSec(NetPlayerActivity.this, sec);
         }
 
         @JavascriptInterface

@@ -73,6 +73,15 @@ public class Store {
         sp(c).edit().putInt("dl_dir", v).apply();
     }
 
+    /** 私有下载目录内的子文件夹名（空 = 根目录） */
+    public static String getDlSubdir(Context c) {
+        return sp(c).getString("dl_subdir", "");
+    }
+
+    public static void setDlSubdir(Context c, String v) {
+        sp(c).edit().putString("dl_subdir", v == null ? "" : v.trim()).apply();
+    }
+
     /** SAF 目录（为空表示用系统公共目录） */
     public static String getDlTree(Context c) {
         return sp(c).getString("dl_tree", "");
@@ -130,6 +139,24 @@ public class Store {
 
     public static void setBinge(Context c, boolean v) {
         sp(c).edit().putBoolean("binge", v).apply();
+    }
+
+    /** 追剧模式：片头自动跳过秒数，默认 15 */
+    public static int getHeadSec(Context c) {
+        return sp(c).getInt("head_sec", 15);
+    }
+
+    public static void setHeadSec(Context c, int v) {
+        sp(c).edit().putInt("head_sec", Math.max(0, Math.min(300, v))).apply();
+    }
+
+    /** 追剧模式：片尾自动跳过秒数，默认 30 */
+    public static int getTailSec(Context c) {
+        return sp(c).getInt("tail_sec", 30);
+    }
+
+    public static void setTailSec(Context c, int v) {
+        sp(c).edit().putInt("tail_sec", Math.max(0, Math.min(300, v))).apply();
     }
 
     /** 网络提示：移动网络下播放/下载前提醒，默认开 */

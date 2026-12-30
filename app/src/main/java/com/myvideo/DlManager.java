@@ -153,6 +153,30 @@ public class DlManager {
             return text + speed;
         }
 
+        /** 状态/大小文案（不含百分比，百分比由条目右侧独立显示） */
+        public String statusText() {
+            if (state == FAILED) {
+                return "失败：" + (error == null ? "未知错误" : error);
+            }
+            if (state == DONE) {
+                return "已完成";
+            }
+            if (state == PAUSED) {
+                return "已暂停 · " + text;
+            }
+            long now = System.currentTimeMillis();
+            if (prevTime > 0 && now - prevTime >= 600) {
+                lastSpeed = (done - prevDone) * 1000 / (now - prevTime);
+            }
+            prevDone = done;
+            prevTime = now;
+            String speed = lastSpeed > 0 ? "  ·  " + human(lastSpeed) + "/s" : "";
+            if (total > 0) {
+                return text + "  " + human(done) + " / " + human(total) + speed;
+            }
+            return text + speed;
+        }
+
         public int progressValue() {
             return total > 0 ? (int) (done * 100 / total) : pct;
         }

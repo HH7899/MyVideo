@@ -44,6 +44,7 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
     private ExoPlayer player;
     private Uri uri;
     private String name = "";
+    private String historyKey = "";
     private boolean prepared = false;
     private boolean wantPlay = true;
     private boolean dragging = false;
@@ -79,6 +80,8 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
         if (name == null) {
             name = "";
         }
+        File resolved = resolveFile();
+        historyKey = resolved != null ? resolved.getAbsolutePath() : uri.toString();
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -281,7 +284,7 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
                     if (state == Player.STATE_READY && !prepared) {
                         prepared = true;
                         long dur = player.getDuration();
-                        double resume = Store.resumeAt(LocalPlayerActivity.this, uri.toString());
+                        double resume = Store.resumeAt(LocalPlayerActivity.this, historyKey);
                         if (dur > 0 && resume > 3 && resume < dur / 1000.0 - 5) {
                             player.seekTo((long) (resume * 1000));
                         }
@@ -296,7 +299,7 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
                         btnPlay.setImageResource(R.drawable.ic_play);
                         wantPlay = false;
                         long dur = player.getDuration();
-                        Store.putHistory(LocalPlayerActivity.this, name, uri.toString(),
+                        Store.putHistory(LocalPlayerActivity.this, name, historyKey,
                                 dur / 1000.0, dur / 1000.0);
                     }
                 }
@@ -346,7 +349,7 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
     private void release() {
         try {
             if (player != null && prepared && !finished) {
-                Store.putHistory(this, name, uri.toString(),
+                Store.putHistory(this, name, historyKey,
                         player.getCurrentPosition() / 1000.0, player.getDuration() / 1000.0);
             }
         } catch (Exception ignored) {

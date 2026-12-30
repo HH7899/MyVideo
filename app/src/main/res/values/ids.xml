@@ -70,6 +70,7 @@
     <item type="id" name="swNetTip" />
     <item type="id" name="swAutoFull" />
     <item type="id" name="tvCacheSize" />
+    <item type="id" name="tvBingeSub" />
     <item type="id" name="rowClearHistory" />
     <item type="id" name="rowDlDir" />
     <item type="id" name="rowMineDownloads" />
@@ -108,6 +109,7 @@
     <item type="id" name="tvSub" />
     <item type="id" name="tvTaskMeta" />
     <item type="id" name="tvTaskName" />
+    <item type="id" name="tvTaskPct" />
     <item type="id" name="tvTheme" />
     <item type="id" name="tvTime" />
     <item type="id" name="tvTitle" />

@@ -267,9 +267,9 @@ public class MainActivity extends Activity implements JsBridge.Listener {
         if (url != null && !url.startsWith("http://") && !url.startsWith("https://")) {
             File f = new File(url);
             if (f.exists()) {
-                Intent i = new Intent(this, NetPlayerActivity.class);
-                i.putExtra(NetPlayerActivity.EXTRA_LOCAL, f.getAbsolutePath());
-                i.putExtra(NetPlayerActivity.EXTRA_TITLE, f.getName());
+                Intent i = new Intent(this, LocalPlayerActivity.class);
+                i.putExtra(LocalPlayerActivity.EXTRA_URI, "file://" + f.getAbsolutePath());
+                i.putExtra(LocalPlayerActivity.EXTRA_NAME, f.getName());
                 startActivity(i);
                 return;
             }
@@ -423,6 +423,18 @@ public class MainActivity extends Activity implements JsBridge.Listener {
             @Override
             public void onClick(View v) {
                 openSub(SUB_DOWNLOADS);
+            }
+        });
+        findViewById(R.id.rowMineSettings).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openSub(SUB_SETTINGS);
+            }
+        });
+        findViewById(R.id.rowAbout).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showAbout();
             }
         });
         refreshMine();
@@ -727,9 +739,18 @@ public class MainActivity extends Activity implements JsBridge.Listener {
                     v = inf.inflate(R.layout.item_task, parent, false);
                 }
                 ((TextView) v.findViewById(R.id.tvTaskName)).setText(t.displayName());
-                ((TextView) v.findViewById(R.id.tvTaskMeta)).setText(t.progressText());
+                TextView pctTv = v.findViewById(R.id.tvTaskPct);
+                int pv = t.progressValue();
+                if (t.state == DlManager.DONE) {
+                    pctTv.setText("100%");
+                } else if (t.state == DlManager.FAILED) {
+                    pctTv.setText("--");
+                } else {
+                    pctTv.setText(pv + "%");
+                }
+                ((TextView) v.findViewById(R.id.tvTaskMeta)).setText(t.statusText());
                 ProgressBar pb = v.findViewById(R.id.pbTask);
-                pb.setProgress(t.progressValue());
+                pb.setProgress(pv);
                 final String tkey = "task:" + t.id;
                 final ImageView check = v.findViewById(R.id.btnCheckTask);
                 final boolean ended = t.state == DlManager.FAILED || t.state == DlManager.DONE;
@@ -821,10 +842,10 @@ public class MainActivity extends Activity implements JsBridge.Listener {
     }
 
     private void playLocal(FileItem f) {
-        Intent i = new Intent(this, NetPlayerActivity.class);
         String local = f.file != null ? f.file.getAbsolutePath() : f.path;
-        i.putExtra(NetPlayerActivity.EXTRA_LOCAL, local);
-        i.putExtra(NetPlayerActivity.EXTRA_TITLE, f.name);
+        Intent i = new Intent(this, LocalPlayerActivity.class);
+        i.putExtra(LocalPlayerActivity.EXTRA_URI, "file://" + local);
+        i.putExtra(LocalPlayerActivity.EXTRA_NAME, f.name);
         startActivity(i);
     }
 
@@ -1018,6 +1039,12 @@ public class MainActivity extends Activity implements JsBridge.Listener {
     /* ---------------- 设置 ---------------- */
 
     private void bindSettings() {
+        findViewById(R.id.btnBackSettings).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closeSub();
+            }
+        });
         bindSwitch(R.id.swWifiOnly, new SwitchSetter() {
             public void set(boolean v) { Store.setWifiOnly(MainActivity.this, v); }
         });
@@ -1032,6 +1059,12 @@ public class MainActivity extends Activity implements JsBridge.Listener {
         });
         bindSwitch(R.id.swBinge, new SwitchSetter() {
             public void set(boolean v) { Store.setBinge(MainActivity.this, v); }
+        });
+        findViewById(R.id.rowBinge).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showBingeSecDialog();
+            }
         });
         findViewById(R.id.rowDlDir).setOnClickListener(new View.OnClickListener() {
             @Override
@@ -1049,19 +1082,6 @@ public class MainActivity extends Activity implements JsBridge.Listener {
             @Override
             public void onClick(View v) {
                 showThemeDialog();
-            }
-        });
-        findViewById(R.id.rowAbout).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                new AlertDialog.Builder(MainActivity.this)
-                        .setTitle("我的视频")
-                        .setMessage("版本 " + versionName()
-                                + "\n\n一款简洁的视频浏览与下载工具。\n"
-                                + "· 在线播放网页视频，支持倍速与续播记录\n"
-                                + "· 自动嗅探 m3u8 / mp4 / 分片视频流\n"
-                                + "· 跟随系统深浅色，也可手动切换")
-                        .setPositiveButton("好", null).show();
             }
         });
     }
@@ -1117,21 +1137,69 @@ public class MainActivity extends Activity implements JsBridge.Listener {
             String[] themes = {"跟随系统", "浅色", "深色"};
             theme.setText(themes[Store.getTheme(this)]);
         }
+        TextView bingeSub = findViewById(R.id.tvBingeSub);
+        if (bingeSub != null) {
+            bingeSub.setText("片头 " + Store.getHeadSec(this) + "s · 片尾 " + Store.getTailSec(this) + "s");
+        }
     }
 
     private void showDlDirDialog() {
-        final String[] items = {"应用私有目录", "系统下载目录"};
+        final List<File> subs = DlFiles.subDirs(this);
+        final String cur = Store.getDlSubdir(this);
+        final List<String> names = new ArrayList<String>();
+        final List<String> labels = new ArrayList<String>();
+        names.add("");
+        labels.add("根目录（我的视频）");
+        for (File f : subs) {
+            names.add(f.getName());
+            labels.add(f.getName());
+        }
+        int sel = 0;
+        for (int i = 0; i < names.size(); i++) {
+            if (names.get(i).equals(cur)) {
+                sel = i;
+                break;
+            }
+        }
         new AlertDialog.Builder(this)
                 .setTitle("下载位置")
-                .setSingleChoiceItems(items, Store.getDlDir(this), new DialogInterface.OnClickListener() {
+                .setSingleChoiceItems(labels.toArray(new String[0]), sel, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int which) {
-                        Store.setDlDir(MainActivity.this, which);
-        TextView dir = findViewById(R.id.tvDlDir);
-        if (dir != null) {
-                            dir.setText(items[which]);
-                        }
+                        Store.setDlSubdir(MainActivity.this, names.get(which));
                         d.dismiss();
+                        syncSettings();
+                        reloadDownloads();
+                    }
+                })
+                .setNegativeButton("新建文件夹", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        showNewSubdirDialog();
+                    }
+                })
+                .setPositiveButton("关闭", null)
+                .show();
+    }
+
+    private void showNewSubdirDialog() {
+        final EditText et = new EditText(this);
+        et.setHint("文件夹名称");
+        new AlertDialog.Builder(this)
+                .setTitle("新建文件夹")
+                .setView(et)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("保存", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        String name = et.getText().toString().trim();
+                        if (name.length() == 0) {
+                            Util.toast(MainActivity.this, "请输入文件夹名称");
+                            return;
+                        }
+                        Store.setDlSubdir(MainActivity.this, name);
+                        syncSettings();
+                        reloadDownloads();
                     }
                 }).show();
     }
@@ -1205,13 +1273,14 @@ public class MainActivity extends Activity implements JsBridge.Listener {
     }
 
     private String dlDirText() {
-        return Store.getDlDir(this) == 1 ? "系统下载目录" : "应用私有目录";
+        String sub = Store.getDlSubdir(this);
+        return sub == null || sub.length() == 0 ? "根目录" : sub;
     }
 
     private void showThemeDialog() {
         final String[] items = {"跟随系统", "浅色", "深色"};
         new AlertDialog.Builder(this)
-                .setTitle("系统配色")
+                .setTitle("系统主题")
                 .setSingleChoiceItems(items, Store.getTheme(this), new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int which) {
@@ -1222,6 +1291,65 @@ public class MainActivity extends Activity implements JsBridge.Listener {
                         recreate();
                     }
                 }).show();
+    }
+
+    private static final int[] HEAD_OPTS = {0, 5, 10, 15, 20, 30};
+    private static final int[] TAIL_OPTS = {0, 10, 20, 30, 45, 60};
+
+    private static String[] secLabels(int[] opts) {
+        String[] out = new String[opts.length];
+        for (int i = 0; i < opts.length; i++) {
+            out[i] = opts[i] == 0 ? "不跳过" : opts[i] + " 秒";
+        }
+        return out;
+    }
+
+    private static int indexOf(int[] opts, int v) {
+        for (int i = 0; i < opts.length; i++) {
+            if (opts[i] == v) return i;
+        }
+        return 0;
+    }
+
+    private void showBingeSecDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle("片头跳过时长")
+                .setSingleChoiceItems(secLabels(HEAD_OPTS), indexOf(HEAD_OPTS, Store.getHeadSec(this)),
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface d, int w) {
+                                Store.setHeadSec(MainActivity.this, HEAD_OPTS[w]);
+                                d.dismiss();
+                                showTailSecDialog();
+                                syncSettings();
+                            }
+                        }).show();
+    }
+
+    private void showTailSecDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle("片尾跳过时长")
+                .setSingleChoiceItems(secLabels(TAIL_OPTS), indexOf(TAIL_OPTS, Store.getTailSec(this)),
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface d, int w) {
+                                Store.setTailSec(MainActivity.this, TAIL_OPTS[w]);
+                                d.dismiss();
+                                syncSettings();
+                            }
+                        }).show();
+    }
+
+    private void showAbout() {
+        new AlertDialog.Builder(this)
+                .setTitle("我的视频")
+                .setMessage("版本 " + versionName()
+                        + "\n\n一款简洁的视频浏览与下载工具。\n"
+                        + "· 在线播放网页视频，支持倍速、续播与追剧连播\n"
+                        + "· 自动嗅探 m3u8 / mp4 / 分片视频流\n"
+                        + "· 支持下载管理与缓存清理\n"
+                        + "· 跟随系统深浅色，也可手动切换")
+                .setPositiveButton("好", null).show();
     }
 
     private String versionName() {

@@ -24,6 +24,19 @@ public class DlFiles {
 
     /** 私有目录：其它 App 默认不可见，相册不索引 */
     public static File dir(Context c) {
+        File base = baseDir(c);
+        String sub = Store.getDlSubdir(c);
+        if (sub != null && sub.length() > 0) {
+            base = new File(base, Util.cleanName(sub));
+        }
+        if (!base.exists()) {
+            base.mkdirs();
+        }
+        return base;
+    }
+
+    /** 私有下载根目录（movies 本身），用于枚举已有的子文件夹 */
+    public static File baseDir(Context c) {
         File d = c.getExternalFilesDir("movies");
         if (d == null) {
             d = new File(c.getFilesDir(), "movies");
@@ -32,6 +45,26 @@ public class DlFiles {
             d.mkdirs();
         }
         return d;
+    }
+
+    /** 列出私有根目录下已有的子文件夹（不含文件、不含 .part） */
+    public static List<File> subDirs(Context c) {
+        List<File> out = new ArrayList<File>();
+        File[] arr = baseDir(c).listFiles();
+        if (arr != null) {
+            for (File f : arr) {
+                if (f.isDirectory()) {
+                    out.add(f);
+                }
+            }
+        }
+        java.util.Collections.sort(out, new java.util.Comparator<File>() {
+            @Override
+            public int compare(File a, File b) {
+                return a.getName().compareTo(b.getName());
+            }
+        });
+        return out;
     }
 
     /** 半成品 .part 文件 */

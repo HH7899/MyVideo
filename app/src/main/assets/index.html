@@ -112,6 +112,14 @@
   #fitPanel div.cur { color:#fff; background:rgba(255,255,255,.14); font-weight:600; }
   #fitPanel div.sep { height:1px; padding:0; margin:5px 8px; background:rgba(255,255,255,.14); }
   #fitPanel div.grp { font-size:11.5px; color:#9a9a9a; padding:6px 14px 2px; }
+  #skipPanel { position:absolute; right:16px; bottom:74px; z-index:28; display:none;
+    background:rgba(20,20,20,.94); border-radius:12px; padding:6px; min-width:128px;
+    box-shadow:0 6px 24px rgba(0,0,0,.5); }
+  #skipPanel.show { display:block; }
+  #skipPanel div { padding:9px 14px; font-size:13.5px; color:#e9e9e9; border-radius:8px; white-space:nowrap; }
+  #skipPanel div.cur { color:#fff; background:rgba(255,255,255,.14); font-weight:600; }
+  #skipPanel div.sep { height:1px; padding:0; margin:5px 8px; background:rgba(255,255,255,.14); }
+  #skipPanel div.grp { font-size:11.5px; color:#9a9a9a; padding:6px 14px 2px; }
   #fitRow { display:flex; align-items:center; gap:6px; }
   #fitRow .lab { font-size:12px; color:#cfcfcf; }
 </style>
@@ -155,6 +163,7 @@
   <div id="lockHint">已锁定 · 点一下解锁</div>
   <div id="qPanel"></div>
   <div id="fitPanel"></div>
+  <div id="skipPanel"></div>
 
   <div id="bottom" class="hide">
     <div id="timerow">
@@ -173,6 +182,7 @@
         <div class="txtbtn" id="btnQ">超清</div>
         <div class="txtbtn" id="btnRate">倍速</div>
         <div class="txtbtn" id="btnFit">比例</div>
+        <div class="txtbtn" id="btnSkip">跳过</div>
         <div id="fs"><i></i><i></i><i></i><i></i></div>
       </div>
     </div>
@@ -248,6 +258,10 @@
   var autoFull = !!cfg.autoFull;
   var hideProgress = !!cfg.hideProgress;
   var binge = !!cfg.binge;
+  var headSec = parseInt(cfg.headSec, 10) || 0;
+  var tailSec = parseInt(cfg.tailSec, 10) || 0;
+  var headSkipped = false;
+  var tailHandled = false;
 
   var FITS = [{k:'自适应',v:'contain'},{k:'铺满屏幕',v:'fill'},{k:'裁切',v:'cover'}];
   var ZOOMS = [0.5,0.75,1,1.25,1.5];
@@ -315,6 +329,8 @@
 
   function load(u) {
     curUrl = u;
+    headSkipped = false;
+    tailHandled = false;
     hideMask();
     if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
     v.removeAttribute('src');
@@ -378,6 +394,8 @@
     leftRail.classList.add('hide');
     ratePanel.classList.remove('show');
     qPanel.classList.remove('show');
+    fitPanel.classList.remove('show');
+    skipPanel.classList.remove('show');
   }
   function toggleControls() {
     if (bottom.classList.contains('hide')) showControls(); else hideControls();
@@ -475,6 +493,7 @@
     ratePanel.classList.toggle('show');
     qPanel.classList.remove('show');
     fitPanel.classList.remove('show');
+    skipPanel.classList.remove('show');
     clearTimeout(hideTimer);
   };
 
@@ -526,6 +545,7 @@
     qPanel.classList.add('show');
     ratePanel.classList.remove('show');
     fitPanel.classList.remove('show');
+    skipPanel.classList.remove('show');
     clearTimeout(hideTimer);
   };
 
@@ -583,6 +603,56 @@
     fitPanel.classList.toggle('show');
     ratePanel.classList.remove('show');
     qPanel.classList.remove('show');
+    skipPanel.classList.remove('show');
+    clearTimeout(hideTimer);
+  };
+
+  var skipPanel = document.getElementById('skipPanel');
+  var HEAD_OPTS = [0, 5, 10, 15, 20, 30];
+  var TAIL_OPTS = [0, 10, 20, 30, 45, 60];
+  function secLabel(s) { return s === 0 ? '不跳过' : s + ' 秒'; }
+  function buildSkipPanel() {
+    skipPanel.innerHTML = '';
+    var g1 = document.createElement('div'); g1.className = 'grp'; g1.textContent = '片头跳过';
+    skipPanel.appendChild(g1);
+    HEAD_OPTS.forEach(function (s) {
+      var d = document.createElement('div'); d.textContent = secLabel(s);
+      if (s === headSec) d.className = 'cur';
+      d.onclick = function (e) {
+        e.stopPropagation();
+        headSec = s; headSkipped = false;
+        try { PB.setHeadSec(s); } catch (err) {}
+        skipPanel.classList.remove('show');
+        tip('片头 ' + secLabel(s));
+        showControls();
+      };
+      skipPanel.appendChild(d);
+    });
+    var sep = document.createElement('div'); sep.className = 'sep'; skipPanel.appendChild(sep);
+    var g2 = document.createElement('div'); g2.className = 'grp'; g2.textContent = '片尾跳过';
+    skipPanel.appendChild(g2);
+    TAIL_OPTS.forEach(function (s) {
+      var d = document.createElement('div'); d.textContent = secLabel(s);
+      if (s === tailSec) d.className = 'cur';
+      d.onclick = function (e) {
+        e.stopPropagation();
+        tailSec = s; tailHandled = false;
+        try { PB.setTailSec(s); } catch (err) {}
+        skipPanel.classList.remove('show');
+        tip('片尾 ' + secLabel(s));
+        showControls();
+      };
+      skipPanel.appendChild(d);
+    });
+  }
+  var btnSkip = document.getElementById('btnSkip');
+  btnSkip.onclick = function (e) {
+    e.stopPropagation();
+    buildSkipPanel();
+    skipPanel.classList.toggle('show');
+    ratePanel.classList.remove('show');
+    qPanel.classList.remove('show');
+    fitPanel.classList.remove('show');
     clearTimeout(hideTimer);
   };
 
@@ -617,8 +687,33 @@
   track.addEventListener('mousemove', function (e) { if (dragging) seekTo(e); });
   window.addEventListener('mouseup', function () { dragging = false; });
 
+  function nextEpisode() {
+    if (list.length > index + 1) {
+      index++;
+      resume = 0;
+      headSkipped = false;
+      tailHandled = false;
+      showMask('下一集…', false);
+      load(list[index]);
+    }
+  }
+
   function paintProgress() {
     var d = v.duration || 0;
+    // 片头自动跳过（续播回看时不强行拖拽）
+    if (binge && headSec > 0 && !headSkipped && resume <= 0
+        && v.currentTime > 1 && v.currentTime <= headSec + 1) {
+      headSkipped = true;
+      v.currentTime = headSec;
+      tip('已跳过片头 ' + headSec + 's');
+    }
+    // 片尾接近时自动连播下一集
+    if (binge && tailSec > 0 && !tailHandled && list.length > index + 1
+        && d > tailSec && v.currentTime > d - tailSec) {
+      tailHandled = true;
+      nextEpisode();
+      return;
+    }
     if (d > 0) {
       var p = v.currentTime / d * 100;
       played.style.width = p + '%';
@@ -823,6 +918,8 @@
     paintProgress();
     if (resume > 15 && v.duration > resume + 20) {
       v.currentTime = resume;
+      headSkipped = true;
+      tailHandled = true;
       tip('已回到 ' + fmt(resume));
     }
     resume = 0;
@@ -841,10 +938,7 @@
   });
   v.addEventListener('ended', function () {
     if (binge && list.length > index + 1) {
-      index++;
-      resume = 0;
-      showMask('下一集…', false);
-      load(list[index]);
+      nextEpisode();
     }
   });
 
