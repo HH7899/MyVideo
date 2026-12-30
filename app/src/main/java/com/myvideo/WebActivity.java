@@ -1278,7 +1278,7 @@ public class WebActivity extends Activity implements JsBridge.Listener {
     }
 
     private void play(String url, List<String> list) {
-        Intent i = new Intent(this, NetPlayerActivity.class);
+        final Intent i = new Intent(this, NetPlayerActivity.class);
         i.putExtra(NetPlayerActivity.EXTRA_URL, url);
         i.putExtra(NetPlayerActivity.EXTRA_REFERER, web == null ? "" : web.getUrl());
         i.putExtra(NetPlayerActivity.EXTRA_UA, web == null ? "" : web.getSettings().getUserAgentString());
@@ -1288,8 +1288,25 @@ public class WebActivity extends Activity implements JsBridge.Listener {
         i.putExtra(NetPlayerActivity.EXTRA_INDEX, list.indexOf(url));
         autoCoolUntil = System.currentTimeMillis() + 15000;
         stopAutoWatch();
-        startActivity(i);
+        if (needNetTip()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("网络提示")
+                    .setMessage("当前使用移动网络，播放可能消耗流量，是否继续？")
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("继续", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface d, int w) {
+                            startActivity(i);
+                        }
+                    }).show();
+        } else {
+            startActivity(i);
+        }
         stopCollecting();
+    }
+
+    private boolean needNetTip() {
+        return Store.getNetTip(this) && !Util.isOnWifi(this);
     }
 
     private void download(String url) {
@@ -1297,6 +1314,23 @@ public class WebActivity extends Activity implements JsBridge.Listener {
             Util.toast(this, "已开仅 WiFi 下载，等连上 WiFi 再下");
             return;
         }
+        if (needNetTip()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("网络提示")
+                    .setMessage("当前使用移动网络，下载可能消耗流量，是否继续？")
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("继续", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface d, int w) {
+                            doDownload(url);
+                        }
+                    }).show();
+        } else {
+            doDownload(url);
+        }
+    }
+
+    private void doDownload(String url) {
         DownloadService.start(this, url, Sniff.buildName(url, pageTitle, ""),
                 web == null ? "" : web.getUrl(), web == null ? "" : web.getSettings().getUserAgentString(),
                 headersJson());

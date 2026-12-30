@@ -264,6 +264,16 @@ public class MainActivity extends Activity implements JsBridge.Listener {
     }
 
     public void openWeb(String url) {
+        if (url != null && !url.startsWith("http://") && !url.startsWith("https://")) {
+            File f = new File(url);
+            if (f.exists()) {
+                Intent i = new Intent(this, NetPlayerActivity.class);
+                i.putExtra(NetPlayerActivity.EXTRA_LOCAL, f.getAbsolutePath());
+                i.putExtra(NetPlayerActivity.EXTRA_TITLE, f.getName());
+                startActivity(i);
+                return;
+            }
+        }
         Intent i = new Intent(this, WebActivity.class);
         i.putExtra(WebActivity.EXTRA_URL, url);
         startActivity(i);
@@ -811,13 +821,10 @@ public class MainActivity extends Activity implements JsBridge.Listener {
     }
 
     private void playLocal(FileItem f) {
-        Intent i = new Intent(this, LocalPlayerActivity.class);
-        if (f.file != null) {
-            i.putExtra(LocalPlayerActivity.EXTRA_URI, FileShare.uriFor(f.file).toString());
-        } else {
-            i.putExtra(LocalPlayerActivity.EXTRA_URI, "file://" + f.path);
-        }
-        i.putExtra(LocalPlayerActivity.EXTRA_NAME, f.name);
+        Intent i = new Intent(this, NetPlayerActivity.class);
+        String local = f.file != null ? f.file.getAbsolutePath() : f.path;
+        i.putExtra(NetPlayerActivity.EXTRA_LOCAL, local);
+        i.putExtra(NetPlayerActivity.EXTRA_TITLE, f.name);
         startActivity(i);
     }
 
@@ -1011,19 +1018,31 @@ public class MainActivity extends Activity implements JsBridge.Listener {
     /* ---------------- 设置 ---------------- */
 
     private void bindSettings() {
-        android.widget.Switch wifi = findViewById(R.id.swWifiOnly);
-        if (wifi != null) {
-            wifi.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
-                @Override
-                public void onCheckedChanged(android.widget.CompoundButton b, boolean checked) {
-                    Store.setWifiOnly(MainActivity.this, checked);
-                }
-            });
-        }
+        bindSwitch(R.id.swWifiOnly, new SwitchSetter() {
+            public void set(boolean v) { Store.setWifiOnly(MainActivity.this, v); }
+        });
+        bindSwitch(R.id.swNetTip, new SwitchSetter() {
+            public void set(boolean v) { Store.setNetTip(MainActivity.this, v); }
+        });
+        bindSwitch(R.id.swAutoFull, new SwitchSetter() {
+            public void set(boolean v) { Store.setAutoFull(MainActivity.this, v); }
+        });
+        bindSwitch(R.id.swHideSeek, new SwitchSetter() {
+            public void set(boolean v) { Store.setHideProgress(MainActivity.this, v); }
+        });
+        bindSwitch(R.id.swBinge, new SwitchSetter() {
+            public void set(boolean v) { Store.setBinge(MainActivity.this, v); }
+        });
         findViewById(R.id.rowDlDir).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Util.toast(MainActivity.this, "下载保存在应用私有目录，不进相册");
+                showDlDirDialog();
+            }
+        });
+        findViewById(R.id.rowCache).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showCacheDialog();
             }
         });
         findViewById(R.id.rowTheme).setOnClickListener(new View.OnClickListener() {
@@ -1041,9 +1060,25 @@ public class MainActivity extends Activity implements JsBridge.Listener {
                                 + "\n\n一款简洁的视频浏览与下载工具。\n"
                                 + "· 在线播放网页视频，支持倍速与续播记录\n"
                                 + "· 自动嗅探 m3u8 / mp4 / 分片视频流\n"
-                                + "· 下载保存到应用私有目录，不进系统相册\n"
                                 + "· 跟随系统深浅色，也可手动切换")
                         .setPositiveButton("好", null).show();
+            }
+        });
+    }
+
+    private interface SwitchSetter {
+        void set(boolean v);
+    }
+
+    private void bindSwitch(int id, final SwitchSetter setter) {
+  android.widget.Switch sw = findViewById(id);
+        if (sw == null) {
+            return;
+        }
+        sw.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton b, boolean checked) {
+                setter.set(checked);
             }
         });
     }
@@ -1053,9 +1088,29 @@ public class MainActivity extends Activity implements JsBridge.Listener {
         if (wifi != null) {
             wifi.setChecked(Store.isWifiOnly(this));
         }
+        android.widget.Switch netTip = findViewById(R.id.swNetTip);
+        if (netTip != null) {
+            netTip.setChecked(Store.getNetTip(this));
+        }
+        android.widget.Switch autoFull = findViewById(R.id.swAutoFull);
+        if (autoFull != null) {
+            autoFull.setChecked(Store.getAutoFull(this));
+        }
+        android.widget.Switch hideSeek = findViewById(R.id.swHideSeek);
+        if (hideSeek != null) {
+            hideSeek.setChecked(Store.getHideProgress(this));
+        }
+        android.widget.Switch binge = findViewById(R.id.swBinge);
+        if (binge != null) {
+            binge.setChecked(Store.getBinge(this));
+        }
         TextView dir = findViewById(R.id.tvDlDir);
         if (dir != null) {
             dir.setText(dlDirText());
+        }
+        TextView cache = findViewById(R.id.tvCacheSize);
+        if (cache != null) {
+            cache.setText(sizeText(cacheSize()));
         }
         TextView theme = findViewById(R.id.tvTheme);
         if (theme != null) {
@@ -1064,8 +1119,93 @@ public class MainActivity extends Activity implements JsBridge.Listener {
         }
     }
 
+    private void showDlDirDialog() {
+        final String[] items = {"应用私有目录", "系统下载目录"};
+        new AlertDialog.Builder(this)
+                .setTitle("下载位置")
+                .setSingleChoiceItems(items, Store.getDlDir(this), new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        Store.setDlDir(MainActivity.this, which);
+        TextView dir = findViewById(R.id.tvDlDir);
+        if (dir != null) {
+                            dir.setText(items[which]);
+                        }
+                        d.dismiss();
+                    }
+                }).show();
+    }
+
+    private void showCacheDialog() {
+        final long size = cacheSize();
+        new AlertDialog.Builder(this)
+                .setTitle("缓存清理")
+                .setMessage("当前缓存 " + sizeText(size) + "，清理后不影响已下载的视频和观看记录。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("清理", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        clearCache();
+                        TextView cache = findViewById(R.id.tvCacheSize);
+                        if (cache != null) {
+                            cache.setText(sizeText(cacheSize()));
+                        }
+                        Util.toast(MainActivity.this, "缓存已清理");
+                    }
+                }).show();
+    }
+
+    private long dirSize(File f) {
+        if (f == null || !f.exists()) {
+            return 0;
+        }
+        long s = 0;
+        File[] arr = f.listFiles();
+        if (arr == null) {
+            return f.isFile() ? f.length() : 0;
+        }
+        for (File x : arr) {
+            s += x.isFile() ? x.length() : dirSize(x);
+        }
+        return s;
+    }
+
+    private long cacheSize() {
+        long s = 0;
+        s += dirSize(getCacheDir());
+        s += dirSize(getExternalCacheDir());
+        File web = new File(getFilesDir(), "WebView");
+        if (web.exists()) {
+            s += dirSize(web);
+        }
+        return s;
+    }
+
+    private void clearDir(File f) {
+        if (f == null || !f.exists()) {
+            return;
+        }
+        File[] arr = f.listFiles();
+        if (arr == null) {
+            return;
+        }
+        for (File x : arr) {
+            if (x.isDirectory()) {
+                clearDir(x);
+                x.delete();
+            } else {
+                x.delete();
+            }
+        }
+    }
+
+    private void clearCache() {
+        clearDir(getCacheDir());
+        clearDir(getExternalCacheDir());
+    }
+
     private String dlDirText() {
-        return "应用私有目录 · 不进相册";
+        return Store.getDlDir(this) == 1 ? "系统下载目录" : "应用私有目录";
     }
 
     private void showThemeDialog() {

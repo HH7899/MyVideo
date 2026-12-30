@@ -125,11 +125,38 @@ public class Store {
     }
 
     public static boolean getBinge(Context c) {
-        return sp(c).getBoolean("binge", false);
+        return sp(c).getBoolean("binge", true);
     }
 
     public static void setBinge(Context c, boolean v) {
         sp(c).edit().putBoolean("binge", v).apply();
+    }
+
+    /** 网络提示：移动网络下播放/下载前提醒，默认开 */
+    public static boolean getNetTip(Context c) {
+        return sp(c).getBoolean("net_tip", true);
+    }
+
+    public static void setNetTip(Context c, boolean v) {
+        sp(c).edit().putBoolean("net_tip", v).apply();
+    }
+
+    /** 进入播放器自动全屏，默认关 */
+    public static boolean getAutoFull(Context c) {
+        return sp(c).getBoolean("auto_full", false);
+    }
+
+    public static void setAutoFull(Context c, boolean v) {
+        sp(c).edit().putBoolean("auto_full", v).apply();
+    }
+
+    /** 播放器隐藏进度条，默认关 */
+    public static boolean getHideProgress(Context c) {
+        return sp(c).getBoolean("hide_progress", false);
+    }
+
+    public static void setHideProgress(Context c, boolean v) {
+        sp(c).edit().putBoolean("hide_progress", v).apply();
     }
 
     /* ---------------- 站点 ---------------- */

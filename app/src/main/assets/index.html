@@ -245,6 +245,9 @@
   var quality = '';
   var levels = [];
   var locked = false;
+  var autoFull = !!cfg.autoFull;
+  var hideProgress = !!cfg.hideProgress;
+  var binge = !!cfg.binge;
 
   var FITS = [{k:'自适应',v:'contain'},{k:'铺满屏幕',v:'fill'},{k:'裁切',v:'cover'}];
   var ZOOMS = [0.5,0.75,1,1.25,1.5];
@@ -259,6 +262,10 @@
 
   function applyFit() {
     v.style.objectFit = FITS[fitIdx].v;
+  }
+  function applyHideProgress() {
+    var row = document.getElementById('timerow');
+    if (row) row.style.display = hideProgress ? 'none' : 'flex';
   }
   function applyZoom() {
     v.style.transform = 'scale(' + zoom + ')';
@@ -812,6 +819,7 @@
   v.addEventListener('progress', paintProgress);
   v.addEventListener('loadedmetadata', function () {
     hideMask();
+    applyHideProgress();
     paintProgress();
     if (resume > 15 && v.duration > resume + 20) {
       v.currentTime = resume;
@@ -820,6 +828,7 @@
     resume = 0;
     syncPlayIcon();
     syncMute();
+    if (autoFull) { try { PB.setFullscreen(true); } catch (e) {} }
   });
   v.addEventListener('waiting', function () {
     if (!mask.classList.contains('hide')) return;
@@ -831,7 +840,7 @@
     showMask('这个地址播不了，可能已失效', true);
   });
   v.addEventListener('ended', function () {
-    if (list.length > index + 1) {
+    if (binge && list.length > index + 1) {
       index++;
       resume = 0;
       showMask('下一集…', false);

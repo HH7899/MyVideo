@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.media.AudioManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
@@ -29,6 +30,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -50,6 +53,8 @@ public class NetPlayerActivity extends Activity {
     public static final String EXTRA_TITLE = "title";
     public static final String EXTRA_LIST = "list";
     public static final String EXTRA_INDEX = "index";
+    /** 本地下载文件的绝对路径；非空时走应用内代理流，复用本播放器完整控制 */
+    public static final String EXTRA_LOCAL = "local_path";
 
     private static final String ORIGIN = "https://player.local";
 
@@ -59,6 +64,7 @@ public class NetPlayerActivity extends Activity {
     private String headersJson;
     private String title = "";
     private String startUrl = "";
+    private String localPath = "";
     private ArrayList<String> list = new ArrayList<String>();
     private int index = 0;
 
@@ -71,10 +77,15 @@ public class NetPlayerActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         startUrl = getIntent().getStringExtra(EXTRA_URL);
+        localPath = safe(getIntent().getStringExtra(EXTRA_LOCAL));
         referer = safe(getIntent().getStringExtra(EXTRA_REFERER));
         ua = safe(getIntent().getStringExtra(EXTRA_UA));
         headersJson = getIntent().getStringExtra(EXTRA_HEADERS);
         title = safe(getIntent().getStringExtra(EXTRA_TITLE));
+        if (localPath.length() > 0) {
+            // 本地文件：交给应用内代理流喂给播放器内核，地址仅 App 内可解析
+            startUrl = ORIGIN + "/local?name=" + Uri.encode(new File(localPath).getName());
+        }
         ArrayList<String> got = getIntent().getStringArrayListExtra(EXTRA_LIST);
         if (got != null) {
             list = got;
@@ -134,6 +145,9 @@ public class NetPlayerActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
+                if (url.startsWith(ORIGIN + "/local")) {
+                    return fromLocal(localPath);
+                }
                 if (url.startsWith(ORIGIN)) {
                     return fromAssets(url);
                 }
@@ -182,6 +196,26 @@ public class NetPlayerActivity extends Activity {
 
     private String safe(String s) {
         return s == null ? "" : s;
+    }
+
+    /* ---------------- 本地文件 ---------------- */
+
+    private WebResourceResponse fromLocal(String path) {
+        try {
+            File f = new File(path);
+            if (path == null || path.length() == 0 || !f.exists() || f.length() <= 0) {
+                return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                        new HashMap<String, String>(), new ByteArrayInputStream(new byte[0]));
+            }
+            String mime = Util.guessMime(f.getName());
+            Map<String, String> h = new HashMap<String, String>();
+            h.put("Access-Control-Allow-Origin", "*");
+            h.put("Cache-Control", "no-store");
+        return new WebResourceResponse(mime, "UTF-8", 200, "OK", h, new FileInputStream(f));
+        } catch (IOException e) {
+            return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                    new HashMap<String, String>(), new ByteArrayInputStream(new byte[0]));
+        }
     }
 
     /* ---------------- assets ---------------- */
@@ -374,8 +408,10 @@ public class NetPlayerActivity extends Activity {
         @JavascriptInterface
         public String config() {
             try {
+                String histKey = localPath.length() > 0 ? localPath : startUrl;
                 JSONObject o = new JSONObject();
                 o.put("url", startUrl == null ? "" : startUrl);
+                o.put("key", histKey);
                 o.put("index", index);
                 o.put("title", title);
                 o.put("referer", referer);
@@ -385,7 +421,11 @@ public class NetPlayerActivity extends Activity {
                 }
                 o.put("list", arr);
                 o.put("rate", Store.getRate(NetPlayerActivity.this));
-                o.put("resume", Store.resumeAt(NetPlayerActivity.this, startUrl));
+                o.put("resume", Store.resumeAt(NetPlayerActivity.this, histKey));
+                o.put("autoFull", Store.getAutoFull(NetPlayerActivity.this));
+                o.put("hideProgress", Store.getHideProgress(NetPlayerActivity.this));
+                o.put("binge", Store.getBinge(NetPlayerActivity.this));
+                o.put("local", localPath.length() > 0);
                 return o.toString();
             } catch (Exception e) {
                 return "{}";
@@ -394,7 +434,8 @@ public class NetPlayerActivity extends Activity {
 
         @JavascriptInterface
         public void saveProgress(String pageUrl, String t, double pos, double dur) {
-            Store.putHistory(NetPlayerActivity.this, t, pageUrl, pos, dur);
+            String histKey = localPath.length() > 0 ? localPath : pageUrl;
+            Store.putHistory(NetPlayerActivity.this, t, histKey, pos, dur);
         }
 
         @JavascriptInterface

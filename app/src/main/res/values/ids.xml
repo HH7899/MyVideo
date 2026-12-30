@@ -62,6 +62,14 @@
     <item type="id" name="rateBox" />
     <item type="id" name="recentBox" />
     <item type="id" name="rowAbout" />
+    <item type="id" name="rowCache" />
+    <item type="id" name="rowNetTip" />
+    <item type="id" name="rowAutoFull" />
+    <item type="id" name="rowHideSeek" />
+    <item type="id" name="rowBinge" />
+    <item type="id" name="swNetTip" />
+    <item type="id" name="swAutoFull" />
+    <item type="id" name="tvCacheSize" />
     <item type="id" name="rowClearHistory" />
     <item type="id" name="rowDlDir" />
     <item type="id" name="rowMineDownloads" />
