@@ -1,5 +1,12 @@
 # ---- 构建中间产物 ----
 build/
+app/build/
+.gradle/
+.kotlin/
+.cxx/
+
+# ---- 本机环境（含本机 SDK 绝对路径，换机重配）----
+local.properties
 
 # ---- 本地编译产物（成品包归档到 安装包/ 目录）----
 /app-release.apk

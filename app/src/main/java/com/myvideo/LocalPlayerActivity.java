@@ -1,9 +1,7 @@
 package com.myvideo;
 
 import android.app.Activity;
-import android.content.Context;
 import android.graphics.Color;
-import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -12,7 +10,6 @@ import android.view.Gravity;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -20,10 +17,15 @@ import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.exoplayer.ExoPlayer;
+
 import java.io.File;
 
 /**
- * 本地播放器（已下载的文件）：SurfaceView + MediaPlayer。
+ * 本地播放器（已下载的文件）：SurfaceView + media3 ExoPlayer。
  * 点画面显隐控制条，进度会自动记到播放记录里。
  */
 public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callback {
@@ -39,12 +41,13 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
     private SeekBar seek;
     private ImageView btnPlay;
 
-    private MediaPlayer mp;
+    private ExoPlayer player;
     private Uri uri;
     private String name = "";
     private boolean prepared = false;
     private boolean wantPlay = true;
     private boolean dragging = false;
+    private boolean finished = false;
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable hideTask = new Runnable() {
@@ -83,8 +86,6 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
         surface = new SurfaceView(this);
         root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
         surface.getHolder().addCallback(this);
-
-        ViewGroup.LayoutParams full = new FrameLayout.LayoutParams(-1, -1);
 
         // 顶部标题条
         LinearLayout top = new LinearLayout(this);
@@ -150,10 +151,10 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                if (fromUser && prepared) {
-                    int dur = mp.getDuration();
+                if (fromUser && prepared && player != null) {
+                    long dur = player.getDuration();
                     if (dur > 0) {
-                        mp.seekTo(dur * progress / 1000);
+                        player.seekTo(dur * progress / 1000);
                     }
                 }
             }
@@ -208,15 +209,15 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
     }
 
     private void togglePlay() {
-        if (mp == null || !prepared) {
+        if (player == null || !prepared) {
             return;
         }
-        if (mp.isPlaying()) {
-            mp.pause();
+        if (player.isPlaying()) {
+            player.pause();
             wantPlay = false;
             btnPlay.setImageResource(R.drawable.ic_play);
         } else {
-            mp.start();
+            player.play();
             wantPlay = true;
             btnPlay.setImageResource(R.drawable.ic_pause);
         }
@@ -226,7 +227,7 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
 
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
-        startPlay(holder);
+        startPlay();
     }
 
     @Override
@@ -255,8 +256,8 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
         return null;
     }
 
-    private void startPlay(SurfaceHolder holder) {
-        if (mp != null) {
+    private void startPlay() {
+        if (player != null) {
             return;
         }
         try {
@@ -269,47 +270,48 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
                 }, 600);
                 return;
             }
-            mp = new MediaPlayer();
-            mp.setDisplay(holder);
-            mp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
+
+            player = new ExoPlayer.Builder(this).build();
+            player.setVideoSurfaceView(surface);
+            player.setMediaItem(MediaItem.fromUri(uri));
+
+            player.addListener(new Player.Listener() {
                 @Override
-                public void onPrepared(MediaPlayer player) {
-                    int dur = player.getDuration();
-                    prepared = true;
-                    double resume = Store.resumeAt(LocalPlayerActivity.this, uri.toString());
-                    if (dur > 0 && resume > 3 && resume < dur / 1000.0 - 5) {
-                        player.seekTo((int) (resume * 1000));
+                public void onPlaybackStateChanged(int state) {
+                    if (state == Player.STATE_READY && !prepared) {
+                        prepared = true;
+                        long dur = player.getDuration();
+                        double resume = Store.resumeAt(LocalPlayerActivity.this, uri.toString());
+                        if (dur > 0 && resume > 3 && resume < dur / 1000.0 - 5) {
+                            player.seekTo((long) (resume * 1000));
+                        }
+                        tvDur.setText(Util.fmtTime(dur / 1000.0));
+                        if (wantPlay) {
+                            player.play();
+                            btnPlay.setImageResource(R.drawable.ic_pause);
+                        }
+                        h.post(tick);
+                    } else if (state == Player.STATE_ENDED) {
+                        finished = true;
+                        btnPlay.setImageResource(R.drawable.ic_play);
+                        wantPlay = false;
+                        long dur = player.getDuration();
+                        Store.putHistory(LocalPlayerActivity.this, name, uri.toString(),
+                                dur / 1000.0, dur / 1000.0);
                     }
-                    tvDur.setText(Util.fmtTime(dur / 1000.0));
-                    if (wantPlay) {
-                        player.start();
-                        btnPlay.setImageResource(R.drawable.ic_pause);
-                    }
-                    h.post(tick);
                 }
-            });
-            mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+
                 @Override
-                public void onCompletion(MediaPlayer player) {
-                    btnPlay.setImageResource(R.drawable.ic_play);
-                    wantPlay = false;
-                    Store.putHistory(LocalPlayerActivity.this, name, uri.toString(),
-                            player.getDuration() / 1000.0, player.getDuration() / 1000.0);
-                }
-            });
-            mp.setOnErrorListener(new MediaPlayer.OnErrorListener() {
-                @Override
-                public boolean onError(MediaPlayer player, int what, int extra) {
+                public void onPlayerError(PlaybackException error) {
                     Util.toast(LocalPlayerActivity.this, "该视频格式不支持或文件已损坏，无法播放");
                     h.postDelayed(new Runnable() {
                         @Override
                         public void run() { finish(); }
                     }, 600);
-                    return true;
                 }
             });
-            mp.setDataSource(this, uri);
-            mp.prepareAsync();
+
+            player.prepare();
         } catch (Exception e) {
             Util.toast(this, "打开失败：" + e.getMessage());
             release();
@@ -321,20 +323,20 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
     }
 
     private void refreshProgress() {
-        if (mp == null || !prepared) {
+        if (player == null || !prepared) {
             return;
         }
         try {
-            int pos = mp.getCurrentPosition();
-            int dur = mp.getDuration();
+            long pos = player.getCurrentPosition();
+            long dur = player.getDuration();
             if (dur > 0) {
                 if (!dragging) {
-                    seek.setProgress(pos * 1000 / dur);
+                    seek.setProgress((int) (pos * 1000 / dur));
                 }
                 tvPos.setText(Util.fmtTime(pos / 1000.0));
                 tvDur.setText(Util.fmtTime(dur / 1000.0));
             }
-            if (mp.isPlaying()) {
+            if (player.isPlaying()) {
                 btnPlay.setImageResource(R.drawable.ic_pause);
             }
         } catch (Exception ignored) {
@@ -343,20 +345,19 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
 
     private void release() {
         try {
-            if (mp != null && prepared) {
+            if (player != null && prepared && !finished) {
                 Store.putHistory(this, name, uri.toString(),
-                        mp.getCurrentPosition() / 1000.0, mp.getDuration() / 1000.0);
+                        player.getCurrentPosition() / 1000.0, player.getDuration() / 1000.0);
             }
         } catch (Exception ignored) {
         }
         try {
-            if (mp != null) {
-                mp.reset();
-                mp.release();
+            if (player != null) {
+                player.release();
             }
         } catch (Exception ignored) {
         }
-        mp = null;
+        player = null;
         prepared = false;
         h.removeCallbacks(tick);
     }
@@ -365,8 +366,8 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
     protected void onPause() {
         super.onPause();
         try {
-            if (mp != null && mp.isPlaying()) {
-                mp.pause();
+            if (player != null && player.isPlaying()) {
+                player.pause();
                 wantPlay = false;
             }
         } catch (Exception ignored) {
