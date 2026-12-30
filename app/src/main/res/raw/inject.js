@@ -626,7 +626,9 @@
   };
 
   // ---------- 隐藏常见浮层广告 / 推广弹窗（不碰播放器与视频元素）----------
-  var AD_KW = /广告|推广|赞助|特惠|优惠券|下载\s*APP|扫码|添加微信|博彩|娱乐城|棋牌|彩票|弹窗|advert|ad-banner|adbanner|sponsor|promo[-_ ]?ad|popup[-_ ]?ad|modal[-_ ]?ad|ads?ense|ad-placement/i;
+  var AD_KW = /广告|推广|赞助|特惠|优惠券|下载\s*APP|扫码|添加微信|博彩|娱乐城|棋牌|彩票|弹窗|advert|ad-banner|adbanner|sponsor|promo[-_ ]?ad|popup[-_ ]?ad|modal[-_ ]?ad|ads?ense|ad-placement|gg-banner|gg-box|tj-box|kefu|qrcode/i;
+  // 按浮层文本内容识别的站外推广 / 下载引导（不误伤影片标题）
+  var TEXT_KW = /下载\s*APP|下载\s*app|观看更清晰|下载地址|扫码关注|扫码下载|关注公众号|添加微信|加粉丝群|福利领取|VIP\s*会员|立即充值|点击下载|客户端下载|免费看|海量大片|联系客服/i;
   function clsIdOf(e) {
     var c = e && e.className;
     if (c && typeof c === 'object' && c.baseVal !== undefined) c = c.baseVal;
@@ -634,19 +636,25 @@
   }
   function killAds() {
     try {
-      var all = document.querySelectorAll('div,section,aside,iframe,ins,a,span');
+      var all = document.querySelectorAll('div,section,aside,iframe,ins,a,span,article');
       for (var i = 0; i < all.length && i < 400; i++) {
         var e = all[i];
         if (!e || !e.parentNode) continue;
         var tag = e.tagName || '';
-        if (/VIDEO|SOURCE|CANVAS|AUDIO|PLAYER|VJS|ARTPLAYER/i.test(tag)) continue;
-        var key = clsIdOf(e);
-        if (!AD_KW.test(key)) continue;
+        if (/VIDEO|SOURCE|CANVAS|AUDIO|PLAYER|VJS|ARTPLAYER|VIDEOJS/i.test(tag)) continue;
         var st = getComputedStyle(e);
         var pos = st.position;
         var w = e.offsetWidth || 0, h = e.offsetHeight || 0;
         var fixed = pos === 'fixed' || pos === 'absolute';
-        if (/IFRAME|INS/i.test(tag) || (fixed && w > 120 && h > 50)) {
+        var isFrame = /IFRAME|INS/i.test(tag);
+        var key = clsIdOf(e);
+        var byKey = AD_KW.test(key);
+        var byText = false;
+        if (!byKey && fixed && w > 120 && h > 50) {
+          var t = (e.innerText || '').replace(/\s+/g, ' ').trim();
+          if (t && t.length < 120 && TEXT_KW.test(t)) byText = true;
+        }
+        if (isFrame || ((byKey || byText) && (fixed || isFrame) && w > 120 && h > 50)) {
           e.style.display = 'none';
         }
       }
