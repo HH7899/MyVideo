@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout android:background="#ff000000" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <FrameLayout android:id="@id/contentRoot" android:layout_width="fill_parent" android:layout_height="fill_parent" />
+    <FrameLayout android:id="@id/fullscreenContainer" android:background="#ff000000" android:visibility="gone" android:layout_width="fill_parent" android:layout_height="fill_parent" />
+    <TextView android:textSize="12.0sp" android:textColor="#ffffffff" android:layout_gravity="center|top" android:id="@id/tvGrabbing" android:background="@drawable/bg_hud" android:paddingLeft="16.0dip" android:paddingTop="9.0dip" android:paddingRight="16.0dip" android:paddingBottom="9.0dip" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="56.0dip" android:text="正在监听视频地址…" android:elevation="6.0dip" />
+    <LinearLayout android:layout_gravity="end|center" android:orientation="vertical" android:id="@id/railWrap" android:background="@drawable/bg_rail" android:paddingTop="10.0dip" android:paddingBottom="10.0dip" android:layout_width="62.0dip" android:layout_height="wrap_content" android:elevation="10.0dip">
+        <ImageView android:id="@id/btnRefresh" android:padding="17.0dip" android:layout_width="62.0dip" android:layout_height="56.0dip" android:src="@drawable/ic_refresh" android:tint="@color/text" android:contentDescription="刷新" />
+        <ImageView android:id="@id/btnDownload" android:padding="17.0dip" android:layout_width="62.0dip" android:layout_height="56.0dip" android:src="@drawable/ic_download" android:tint="@color/text" android:contentDescription="下载" />
+        <ImageView android:id="@id/btnBatch" android:padding="17.0dip" android:layout_width="62.0dip" android:layout_height="56.0dip" android:src="@drawable/ic_batch_dl" android:tint="@color/text" android:contentDescription="整剧下载" />
+        <ImageView android:id="@id/btnHome" android:padding="17.0dip" android:layout_width="62.0dip" android:layout_height="56.0dip" android:src="@drawable/ic_home" android:tint="@color/text" android:contentDescription="回首页" />
+        <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/text2" android:gravity="center" android:id="@id/tvRate" android:layout_width="62.0dip" android:layout_height="40.0dip" android:text="1.0x" />
+        <ImageView android:id="@id/btnHide" android:padding="14.0dip" android:layout_width="62.0dip" android:layout_height="40.0dip" android:src="@drawable/ic_chevron_right" android:tint="@color/text3" android:contentDescription="收起" />
+    </LinearLayout>
+    <ProgressBar android:layout_gravity="top" android:id="@id/pbPage" android:visibility="gone" android:layout_width="fill_parent" android:layout_height="2.0dip" android:max="100" android:progress="0" android:progressTint="@color/accent" style="?android:progressBarStyleHorizontal" />
+    <ImageView android:layout_gravity="center|right" android:id="@id/btnFloat" android:background="@drawable/bg_float" android:padding="9.0dip" android:visibility="gone" android:layout_width="52.0dip" android:layout_height="52.0dip" android:layout_marginTop="0.0dip" android:layout_marginRight="10.0dip" android:src="@drawable/ic_chevron_right" android:tint="@color/text2" android:contentDescription="展开工具栏" android:alpha="0.5" />
+</FrameLayout>

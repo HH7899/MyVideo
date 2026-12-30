@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:orientation="vertical" android:background="@color/bg" android:paddingLeft="18.0dip" android:paddingRight="18.0dip" android:fitsSystemWindows="true" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="30.0dip" android:layout_marginBottom="14.0dip">
+        <ImageView android:id="@id/btnBackHistory" android:padding="8.0dip" android:layout_width="36.0dip" android:layout_height="36.0dip" android:layout_marginRight="6.0dip" android:src="@drawable/ic_back" android:tint="@color/text" android:contentDescription="返回" />
+        <TextView android:textSize="24.0sp" android:textStyle="bold" android:textColor="@color/text" android:layout_width="0.0dip" android:layout_height="wrap_content" android:text="播放记录" android:layout_weight="1.0" />
+        <ImageView android:id="@id/btnClear" android:background="@drawable/bg_btn_soft" android:padding="10.0dip" android:layout_width="38.0dip" android:layout_height="38.0dip" android:src="@drawable/ic_delete" android:contentDescription="清空" />
+    </LinearLayout>
+    <FrameLayout android:layout_width="fill_parent" android:layout_height="0.0dip" android:layout_weight="1.0">
+        <ListView android:id="@id/listHistory" android:paddingBottom="16.0dip" android:scrollbars="none" android:clipToPadding="false" android:layout_width="fill_parent" android:layout_height="fill_parent" android:divider="@null" android:dividerHeight="0.0dip" />
+        <LinearLayout android:gravity="center" android:orientation="vertical" android:id="@id/emptyHistory" android:paddingBottom="60.0dip" android:layout_width="fill_parent" android:layout_height="fill_parent">
+            <ImageView android:layout_width="46.0dip" android:layout_height="46.0dip" android:src="@drawable/ic_history" android:alpha="0.28" />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

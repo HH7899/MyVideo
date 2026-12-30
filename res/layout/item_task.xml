@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:orientation="vertical" android:background="@drawable/bg_card2" android:paddingLeft="14.0dip" android:paddingTop="14.0dip" android:paddingRight="8.0dip" android:paddingBottom="12.0dip" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginBottom="10.0dip" android:elevation="1.0dip"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content">
+        <LinearLayout android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0">
+            <TextView android:textSize="14.0sp" android:textStyle="bold" android:textColor="@color/text" android:ellipsize="middle" android:id="@id/tvTaskName" android:layout_width="fill_parent" android:layout_height="wrap_content" android:maxLines="2" />
+            <TextView android:textSize="11.0sp" android:textColor="@color/accent" android:ellipsize="end" android:id="@id/tvTaskMeta" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="5.0dip" android:maxLines="1" />
+        </LinearLayout>
+        <ImageView android:id="@id/btnTaskPause" android:background="@drawable/bg_btn_ghost" android:padding="10.0dip" android:layout_width="38.0dip" android:layout_height="38.0dip" android:src="@drawable/ic_pause" android:contentDescription="暂停" />
+        <ImageView android:id="@id/btnTaskCancel" android:padding="9.0dip" android:layout_width="36.0dip" android:layout_height="36.0dip" android:src="@drawable/ic_delete" android:contentDescription="取消" android:alpha="0.55" />
+    </LinearLayout>
+    <ProgressBar android:id="@id/pbTask" android:layout_width="fill_parent" android:layout_height="4.0dip" android:layout_marginTop="12.0dip" android:layout_marginRight="6.0dip" android:max="100" android:progressDrawable="@drawable/progress_task" style="?android:progressBarStyleHorizontal" />
+</LinearLayout>

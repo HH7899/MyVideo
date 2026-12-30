@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView android:background="@color/bg" android:fitsSystemWindows="true" android:scrollbars="none" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:orientation="vertical" android:paddingLeft="18.0dip" android:paddingRight="18.0dip" android:paddingBottom="26.0dip" android:layout_width="fill_parent" android:layout_height="wrap_content">
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="30.0dip">
+            <ImageView android:id="@id/btnBackSettings" android:padding="8.0dip" android:layout_width="36.0dip" android:layout_height="36.0dip" android:layout_marginRight="6.0dip" android:src="@drawable/ic_back" android:tint="@color/text" android:contentDescription="返回" />
+            <TextView android:textSize="24.0sp" android:textStyle="bold" android:textColor="@color/text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="设置" />
+        </LinearLayout>
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:background="@drawable/bg_card2" android:paddingLeft="16.0dip" android:paddingRight="12.0dip" android:layout_width="fill_parent" android:layout_height="60.0dip" android:layout_marginTop="18.0dip" android:elevation="1.0dip">
+            <ImageView android:layout_width="20.0dip" android:layout_height="20.0dip" android:src="@drawable/ic_wifi" android:tint="@color/accent" />
+            <LinearLayout android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_marginLeft="12.0dip" android:layout_weight="1.0">
+                <TextView android:textSize="14.0sp" android:textColor="@color/text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="仅 WiFi 下载" />
+                <TextView android:textSize="11.0sp" android:textColor="@color/text3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2.0dip" android:text="用流量时不自动下载" />
+            </LinearLayout>
+            <Switch android:id="@id/swWifiOnly" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@id/rowDlDir" android:background="@drawable/bg_card2" android:paddingLeft="16.0dip" android:paddingRight="14.0dip" android:layout_width="fill_parent" android:layout_height="58.0dip" android:layout_marginTop="10.0dip" android:elevation="1.0dip">
+            <ImageView android:layout_width="20.0dip" android:layout_height="20.0dip" android:src="@drawable/ic_folder" android:tint="@color/accent" />
+            <TextView android:textSize="14.0sp" android:textColor="@color/text" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_marginLeft="12.0dip" android:text="默认下载位置" android:layout_weight="1.0" />
+            <TextView android:textSize="12.0sp" android:textColor="@color/text2" android:id="@id/tvDlDir" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginRight="8.0dip" android:text="默认：Download/我的视频" />
+            <ImageView android:layout_width="16.0dip" android:layout_height="16.0dip" android:src="@drawable/ic_chevron_right" android:tint="@color/text3" android:alpha="0.5" />
+        </LinearLayout>
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@id/rowTheme" android:background="@drawable/bg_card2" android:paddingLeft="16.0dip" android:paddingRight="14.0dip" android:layout_width="fill_parent" android:layout_height="58.0dip" android:layout_marginTop="10.0dip" android:elevation="1.0dip">
+            <ImageView android:layout_width="20.0dip" android:layout_height="20.0dip" android:src="@drawable/ic_theme" android:tint="@color/accent" />
+            <TextView android:textSize="14.0sp" android:textColor="@color/text" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_marginLeft="12.0dip" android:text="系统配色" android:layout_weight="1.0" />
+            <TextView android:textSize="12.0sp" android:textColor="@color/text2" android:id="@id/tvTheme" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginRight="8.0dip" android:text="跟随系统" />
+            <ImageView android:layout_width="16.0dip" android:layout_height="16.0dip" android:src="@drawable/ic_chevron_right" android:tint="@color/text3" android:alpha="0.5" />
+        </LinearLayout>
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@id/rowClearHistory" android:background="@drawable/bg_card2" android:paddingLeft="16.0dip" android:paddingRight="14.0dip" android:layout_width="fill_parent" android:layout_height="58.0dip" android:layout_marginTop="10.0dip" android:elevation="1.0dip">
+            <ImageView android:layout_width="20.0dip" android:layout_height="20.0dip" android:src="@drawable/ic_delete" android:tint="@color/text2" />
+            <TextView android:textSize="14.0sp" android:textColor="@color/text" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_marginLeft="12.0dip" android:text="清空播放记录" android:layout_weight="1.0" />
+            <ImageView android:layout_width="16.0dip" android:layout_height="16.0dip" android:src="@drawable/ic_chevron_right" android:tint="@color/text3" android:alpha="0.5" />
+        </LinearLayout>
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@id/rowAbout" android:background="@drawable/bg_card2" android:paddingLeft="16.0dip" android:paddingRight="14.0dip" android:layout_width="fill_parent" android:layout_height="58.0dip" android:layout_marginTop="10.0dip" android:elevation="1.0dip">
+            <ImageView android:layout_width="20.0dip" android:layout_height="20.0dip" android:src="@drawable/ic_setting" android:tint="@color/text2" />
+            <TextView android:textSize="14.0sp" android:textColor="@color/text" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_marginLeft="12.0dip" android:text="关于" android:layout_weight="1.0" />
+            <ImageView android:layout_width="16.0dip" android:layout_height="16.0dip" android:src="@drawable/ic_chevron_right" android:tint="@color/text3" android:alpha="0.5" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

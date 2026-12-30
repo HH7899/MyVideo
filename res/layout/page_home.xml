@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:orientation="vertical" android:background="@color/bg" android:fitsSystemWindows="true" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="42.0dip" android:layout_marginTop="10.0dip" android:paddingLeft="18.0dip" android:paddingRight="10.0dip">
+        <TextView android:textSize="17.0sp" android:textStyle="bold" android:textColor="@color/text" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0" android:text="我的视频" />
+    </LinearLayout>
+
+    <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:background="@drawable/bg_search" android:layout_width="fill_parent" android:layout_height="44.0dip" android:layout_marginTop="4.0dip" android:layout_marginLeft="16.0dip" android:layout_marginRight="16.0dip" android:paddingLeft="12.0dip" android:paddingRight="2.0dip">
+        <ImageView android:layout_width="18.0dip" android:layout_height="18.0dip" android:src="@drawable/ic_search" android:contentDescription="搜索" />
+        <EditText android:textSize="14.0sp" android:textColor="@color/text" android:textColorHint="@color/text3" android:id="@id/etUrl" android:background="@null" android:layout_width="0.0dip" android:layout_height="fill_parent" android:layout_marginLeft="8.0dip" android:hint="搜索或输入网址" android:maxLines="1" android:layout_weight="1.0" android:inputType="textUri" android:imeOptions="actionGo" />
+        <ImageView android:id="@id/btnOpen" android:padding="8.0dip" android:layout_width="38.0dip" android:layout_height="38.0dip" android:src="@drawable/ic_chevron_right" android:tint="@color/text3" android:contentDescription="打开" />
+    </LinearLayout>
+
+    <LinearLayout android:orientation="vertical" android:id="@id/recentBox" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="16.0dip" android:paddingLeft="8.0dip" android:paddingRight="8.0dip" />
+
+    <View android:layout_width="fill_parent" android:layout_height="0.0dip" android:layout_weight="1.0" />
+</LinearLayout>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent">#ff1c6eff</color>
+    <color name="accent2">#ff4d8dff</color>
+    <color name="bar">#ffffffff</color>
+    <color name="bg">#ffffffff</color>
+    <color name="bg2">#fff7f7f8</color>
+    <color name="card">#ffffffff</color>
+    <color name="card2">#fff4f4f5</color>
+    <color name="hudbg">#f2151109</color>
+    <color name="ic_launcher_background">#ffffb020</color>
+    <color name="inputbg">#fff4f4f5</color>
+    <color name="line">#ffededf0</color>
+    <color name="railbg">#f7ffffff</color>
+    <color name="red">#fff2545b</color>
+    <color name="stroke">#141c6eff</color>
+    <color name="text">#ff16181c</color>
+    <color name="text2">#ff606266</color>
+    <color name="text3">#ff9a9ca3</color>
+</resources>

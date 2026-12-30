@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout android:id="@id/playerRoot" android:background="#ff000000" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <FrameLayout android:id="@id/surfaceWrap" android:layout_width="fill_parent" android:layout_height="fill_parent">
+        <SurfaceView android:layout_gravity="center" android:id="@id/surface" android:layout_width="fill_parent" android:layout_height="fill_parent" />
+    </FrameLayout>
+    <LinearLayout android:gravity="center_vertical" android:layout_gravity="top" android:orientation="horizontal" android:id="@id/topBar" android:background="@drawable/bg_player_top" android:paddingLeft="6.0dip" android:paddingTop="8.0dip" android:paddingRight="8.0dip" android:paddingBottom="18.0dip" android:fitsSystemWindows="true" android:layout_width="fill_parent" android:layout_height="wrap_content">
+        <ImageView android:id="@id/btnPlayerBack" android:padding="10.0dip" android:layout_width="42.0dip" android:layout_height="42.0dip" android:src="@drawable/ic_back" android:contentDescription="返回" />
+        <TextView android:textSize="15.0sp" android:textColor="#ffffffff" android:ellipsize="middle" android:id="@id/tvPlayerTitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginRight="14.0dip" android:singleLine="true" />
+        <View android:layout_width="0.0dip" android:layout_height="1.0dip" android:layout_weight="1.0" />
+        <TextView android:textSize="13.0sp" android:textColor="#ccffffff" android:id="@id/tvQuality" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginRight="8.0dip" />
+        <ImageView android:id="@id/btnPlayerMenu" android:padding="9.0dip" android:layout_width="38.0dip" android:layout_height="38.0dip" android:src="@drawable/ic_menu3" android:contentDescription="播放设置" />
+        <ImageView android:id="@id/btnLock" android:padding="9.0dip" android:layout_width="38.0dip" android:layout_height="38.0dip" android:src="@drawable/ic_lock" android:contentDescription="锁定" />
+        <ImageView android:layout_width="16.0dip" android:layout_height="16.0dip" android:layout_marginLeft="6.0dip" android:src="@drawable/ic_clock" android:contentDescription="时间" android:alpha="0.7" />
+        <TextView android:textSize="13.0sp" android:textColor="#e6ffffff" android:id="@id/tvClock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="4.0dip" />
+    </LinearLayout>
+    <ImageView android:layout_gravity="center|left" android:id="@id/btnLockSide" android:background="@drawable/bg_icon_circle" android:padding="9.0dip" android:layout_width="40.0dip" android:layout_height="40.0dip" android:layout_marginLeft="10.0dip" android:src="@drawable/ic_lock" android:contentDescription="锁定屏幕" />
+    <ImageView android:layout_gravity="center|right" android:id="@id/btnQuickFit" android:background="@drawable/bg_icon_circle" android:padding="9.0dip" android:layout_width="40.0dip" android:layout_height="40.0dip" android:layout_marginRight="10.0dip" android:src="@drawable/ic_zoom_mode" android:contentDescription="显示模式" />
+    <TextView android:textSize="14.0sp" android:textColor="#ffffffff" android:gravity="center" android:layout_gravity="center" android:id="@id/tvHud" android:background="@drawable/bg_hud_dark" android:paddingLeft="18.0dip" android:paddingTop="10.0dip" android:paddingRight="18.0dip" android:paddingBottom="10.0dip" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="120.0dip" />
+    <TextView android:textSize="12.0sp" android:textColor="#ffffffff" android:gravity="center" android:layout_gravity="center|right" android:id="@id/btnLockHint" android:background="@drawable/bg_hud_dark" android:paddingLeft="12.0dip" android:paddingRight="12.0dip" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="34.0dip" android:layout_marginRight="12.0dip" android:text="已锁定，点这里解锁" />
+    <LinearLayout android:gravity="center_vertical" android:layout_gravity="bottom" android:orientation="vertical" android:id="@id/controls" android:background="@drawable/bg_player_bottom" android:paddingLeft="16.0dip" android:paddingTop="28.0dip" android:paddingRight="10.0dip" android:paddingBottom="8.0dip" android:layout_width="fill_parent" android:layout_height="wrap_content">
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@id/seekRow" android:layout_width="fill_parent" android:layout_height="wrap_content">
+            <SeekBar android:id="@id/seek" android:paddingLeft="0.0dip" android:paddingRight="0.0dip" android:layout_width="0.0dip" android:layout_height="wrap_content" android:maxHeight="3.0dip" android:progressDrawable="@drawable/player_seek_progress" android:minHeight="3.0dip" android:thumb="@drawable/player_seek_thumb" android:thumbOffset="0.0dip" android:layout_weight="1.0" android:splitTrack="false" />
+        </LinearLayout>
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="2.0dip">
+            <ImageView android:id="@id/btnPlay" android:padding="10.0dip" android:layout_width="42.0dip" android:layout_height="42.0dip" android:src="@drawable/ic_pause" android:contentDescription="播放/暂停" />
+            <ImageView android:id="@id/btnNextEp" android:padding="10.0dip" android:layout_width="42.0dip" android:layout_height="42.0dip" android:layout_marginLeft="2.0dip" android:src="@drawable/ic_next_ep" android:contentDescription="下一集" />
+            <TextView android:textSize="14.0sp" android:textColor="#e6ffffff" android:id="@id/tvTime" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="8.0dip" android:text="00:00 / 00:00" />
+            <View android:layout_width="0.0dip" android:layout_height="1.0dip" android:layout_weight="1.0" />
+            <TextView android:textSize="14.0sp" android:textColor="#ffffffff" android:id="@id/tvPick" android:paddingLeft="12.0dip" android:paddingTop="8.0dip" android:paddingRight="12.0dip" android:paddingBottom="8.0dip" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="选集" />
+            <ImageView android:id="@id/btnRotate" android:padding="10.0dip" android:layout_width="42.0dip" android:layout_height="42.0dip" android:layout_marginLeft="2.0dip" android:src="@drawable/ic_rotate" android:contentDescription="横竖屏" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_gravity="center" android:orientation="vertical" android:id="@id/setPanel" android:background="@drawable/bg_player_panel" android:paddingLeft="22.0dip" android:paddingTop="16.0dip" android:paddingRight="22.0dip" android:paddingBottom="18.0dip" android:focusable="true" android:visibility="gone" android:clickable="true" android:layout_width="380.0dip" android:layout_height="wrap_content">
+        <TextView android:textSize="17.0sp" android:textStyle="bold" android:textColor="#ffffb020" android:gravity="center" android:layout_width="fill_parent" android:layout_height="wrap_content" android:text="播放设置" />
+        <LinearLayout android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="14.0dip">
+            <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0">
+                <TextView android:textSize="14.0sp" android:textColor="#f2ffffff" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="追剧模式" />
+                <View android:layout_width="0.0dip" android:layout_height="1.0dip" android:layout_weight="1.0" />
+                <TextView android:id="@id/swBinge" android:background="@drawable/bg_sw_off" android:layout_width="50.0dip" android:layout_height="28.0dip" android:layout_marginLeft="6.0dip" />
+            </LinearLayout>
+            <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_marginLeft="14.0dip" android:layout_weight="1.0">
+                <TextView android:textSize="14.0sp" android:textColor="#f2ffffff" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="隐藏进度条" />
+                <View android:layout_width="0.0dip" android:layout_height="1.0dip" android:layout_weight="1.0" />
+                <TextView android:id="@id/swHideSeek" android:background="@drawable/bg_sw_off" android:layout_width="50.0dip" android:layout_height="28.0dip" android:layout_marginLeft="6.0dip" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="12.0dip">
+            <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0">
+                <TextView android:textSize="14.0sp" android:textColor="#f2ffffff" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="跳过片头" />
+                <View android:layout_width="0.0dip" android:layout_height="1.0dip" android:layout_weight="1.0" />
+                <TextView android:id="@id/swSkipHead" android:background="@drawable/bg_sw_off" android:layout_width="50.0dip" android:layout_height="28.0dip" android:layout_marginLeft="6.0dip" />
+            </LinearLayout>
+            <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_marginLeft="14.0dip" android:layout_weight="1.0">
+                <TextView android:textSize="14.0sp" android:textColor="#f2ffffff" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="跳过片尾" />
+                <View android:layout_width="0.0dip" android:layout_height="1.0dip" android:layout_weight="1.0" />
+                <TextView android:id="@id/swSkipTail" android:background="@drawable/bg_sw_off" android:layout_width="50.0dip" android:layout_height="28.0dip" android:layout_marginLeft="6.0dip" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="14.0dip">
+            <TextView android:textSize="14.0sp" android:textColor="#f2ffffff" android:layout_width="58.0dip" android:layout_height="wrap_content" android:text="播放速度" />
+            <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@id/rateBox" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0" />
+        </LinearLayout>
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="14.0dip">
+            <TextView android:textSize="14.0sp" android:textColor="#f2ffffff" android:layout_width="58.0dip" android:layout_height="wrap_content" android:text="显示模式" />
+            <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@id/fitBox" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

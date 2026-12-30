@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent">#ffffb020</color>
+    <color name="accent2">#ffff7a0f</color>
+    <color name="bar">#f2141009</color>
+    <color name="bg">#ff12100c</color>
+    <color name="bg2">#ff1a160f</color>
+    <color name="card">#ff1f1a12</color>
+    <color name="card2">#ff2a2217</color>
+    <color name="inputbg">#ff221c13</color>
+    <color name="line">#ff382e22</color>
+    <color name="railbg">#f217130c</color>
+    <color name="red">#ffff5a6a</color>
+    <color name="stroke">#40ffb020</color>
+    <color name="text">#fffbf4e9</color>
+    <color name="text2">#ffb4a695</color>
+    <color name="text3">#ff7c7060</color>
+</resources>
