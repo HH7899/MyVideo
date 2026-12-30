@@ -113,8 +113,6 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1f);
         top.addView(tvTitle, tlp);
 
-        root.addView(top, new FrameLayout.LayoutParams(-1, -2));
-
         // 底部控制条
         LinearLayout bottom = new LinearLayout(this);
         bottom.setOrientation(LinearLayout.VERTICAL);
@@ -179,18 +177,8 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
 
         bottom.addView(row, new LinearLayout.LayoutParams(-1, -2));
 
-        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(-1, -2);
-        blp.gravity = Gravity.BOTTOM;
-        root.addView(bottom, blp);
-
         controls = new FrameLayout(this);
-        ((FrameLayout) controls).addView(top);
-        ((FrameLayout) controls).addView(bottom);
-        // 把 top/bottom 从 root 挪进 controls
-        root.removeView(top);
-        root.removeView(bottom);
-        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(-1, -1);
-        root.addView(controls, clp);
+        root.addView(controls, new FrameLayout.LayoutParams(-1, -1));
         ((FrameLayout) controls).addView(top, new FrameLayout.LayoutParams(-1, -2));
         FrameLayout.LayoutParams b2 = new FrameLayout.LayoutParams(-1, -2);
         b2.gravity = Gravity.BOTTOM;
@@ -250,22 +238,36 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
         release();
     }
 
+    private File resolveFile() {
+        try {
+            if ("file".equals(uri.getScheme())) {
+                return new File(uri.getPath());
+            }
+            if ("content".equals(uri.getScheme())) {
+                String name = uri.getLastPathSegment();
+                if (name == null) {
+                    return null;
+                }
+                return new File(DlFiles.dir(this), Uri.decode(name));
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
     private void startPlay(SurfaceHolder holder) {
         if (mp != null) {
             return;
         }
         try {
-            // file:// 直接校验文件是否还在；content:// 交给 provider / MediaPlayer 错误回调
-            if ("file".equals(uri.getScheme())) {
-                File f = new File(uri.getPath());
-                if (!f.exists() || f.length() <= 0) {
-                    Util.toast(this, "文件已不存在或为空");
-                    h.postDelayed(new Runnable() {
-                        @Override
-                        public void run() { finish(); }
-                    }, 600);
-                    return;
-                }
+            File f = resolveFile();
+            if (f != null && (!f.exists() || f.length() <= 0)) {
+                Util.toast(this, "文件已不存在或为空");
+                h.postDelayed(new Runnable() {
+                    @Override
+                    public void run() { finish(); }
+                }, 600);
+                return;
             }
             mp = new MediaPlayer();
             mp.setDisplay(holder);
