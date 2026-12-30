@@ -16,23 +16,52 @@
   function stripEp(t) {
     return (t || '')
       .replace(/[\s\-_·]*(第\s*\d+\s*[集话期回]|EP?\s*\d+|全\s*\d+\s*集|更新至.*)$/i, '')
+      .replace(/[\s\-_·]*(HD|高清|蓝光|超清|国语|粤语|完整版|在线观看|免费在线|高清在线).*$/i, '')
       .replace(/\s+/g, ' ').trim();
+  }
+  function metaContent(sel) {
+    try {
+      var m = document.querySelector(sel);
+      return m && m.content ? m.content : '';
+    } catch (e) { return ''; }
+  }
+  function jsonLdNames() {
+    var out = [];
+    try {
+      var scripts = document.querySelectorAll('script[type="application/ld+json"]');
+      for (var i = 0; i < scripts.length; i++) {
+        var raw = (scripts[i].textContent || '').trim();
+        if (!raw) continue;
+        try {
+          var o = JSON.parse(raw);
+          var arr = Array.isArray(o) ? o : [o];
+          for (var k = 0; k < arr.length; k++) {
+            var n = arr[k] && (arr[k].name || arr[k].headline || arr[k].alternateName);
+            if (n) out.push(n);
+          }
+        } catch (e) {}
+      }
+    } catch (e) {}
+    return out;
   }
   function bestTitle() {
     var host = (location.hostname || '').replace(/^www\./, '');
     var brand = (host.split('.')[0] || '').toLowerCase();
     var cands = [];
     // 页面大标题优先（“遮天”这种）
-    var sel = ['h1', '.video-title', '.player-title', '.detail-title', '.vod-name', '.vod-title',
-      '#videoTitle', '.v-title', '.episode-title', '.title h1', '.media-title', '[class*="detail"] h1'];
+    var sel = ['h1', 'h2', '.video-title', '.player-title', '.detail-title', '.vod-name', '.vod-title',
+      '#videoTitle', '.v-title', '.episode-title', '.title h1', '.media-title', '.movie-title',
+      '.book-title', '.detail-name', '.video-name', '[class*="vod-name"]', '[class*="detail-title"]',
+      '[class*="video-title"]', '[class*="media-title"]', '[class*="detail-name"]', '[class*="film-name"]',
+      '.detail h1', '.info h1', '.content h1'];
     for (var i = 0; i < sel.length; i++) {
       var t0 = txtOf(sel[i]);
       if (t0) cands.push(t0);
     }
-    try {
-      var m = document.querySelector('meta[property="og:title"],meta[name="og:title"]');
-      if (m && m.content) cands.push(m.content);
-    } catch (e) {}
+    cands.push(metaContent('meta[property="og:title"],meta[name="og:title"]'));
+    cands.push(metaContent('meta[name="title"]'));
+    cands.push(metaContent('meta[itemprop="name"]'));
+    cands = cands.concat(jsonLdNames());
     cands.push(document.title);
     for (var j = 0; j < cands.length; j++) {
       var raw = (cands[j] || '').replace(/\s+/g, ' ').trim();
@@ -595,4 +624,34 @@
     }
     try { B.onMediaList(JSON.stringify(out)); } catch (e) {}
   };
+
+  // ---------- 隐藏常见浮层广告 / 推广弹窗（不碰播放器与视频元素）----------
+  var AD_KW = /广告|推广|赞助|特惠|优惠券|下载\s*APP|扫码|添加微信|博彩|娱乐城|棋牌|彩票|弹窗|advert|ad-banner|adbanner|sponsor|promo[-_ ]?ad|popup[-_ ]?ad|modal[-_ ]?ad|ads?ense|ad-placement/i;
+  function clsIdOf(e) {
+    var c = e && e.className;
+    if (c && typeof c === 'object' && c.baseVal !== undefined) c = c.baseVal;
+    return String(c || '') + ' ' + String(e.id || '');
+  }
+  function killAds() {
+    try {
+      var all = document.querySelectorAll('div,section,aside,iframe,ins,a,span');
+      for (var i = 0; i < all.length && i < 400; i++) {
+        var e = all[i];
+        if (!e || !e.parentNode) continue;
+        var tag = e.tagName || '';
+        if (/VIDEO|SOURCE|CANVAS|AUDIO|PLAYER|VJS|ARTPLAYER/i.test(tag)) continue;
+        var key = clsIdOf(e);
+        if (!AD_KW.test(key)) continue;
+        var st = getComputedStyle(e);
+        var pos = st.position;
+        var w = e.offsetWidth || 0, h = e.offsetHeight || 0;
+        var fixed = pos === 'fixed' || pos === 'absolute';
+        if (/IFRAME|INS/i.test(tag) || (fixed && w > 120 && h > 50)) {
+          e.style.display = 'none';
+        }
+      }
+    } catch (e) {}
+  }
+  setInterval(killAds, 2500);
+  killAds();
 })();

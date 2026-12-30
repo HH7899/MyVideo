@@ -395,12 +395,6 @@ public class MainActivity extends Activity implements JsBridge.Listener {
                 openSub(SUB_DOWNLOADS);
             }
         });
-        findViewById(R.id.rowMineSettings).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openSub(SUB_SETTINGS);
-            }
-        });
         refreshMine();
     }
 
@@ -412,8 +406,7 @@ public class MainActivity extends Activity implements JsBridge.Listener {
         ((TextView) findViewById(R.id.tvMineHistorySub)).setText(h.isEmpty() ? "还没有记录" : ("最近 " + h.size() + " 条"));
         int running = DlManager.runningCount();
         ((TextView) findViewById(R.id.tvMineDlSub)).setText(running > 0 ? ("正在下载 " + running + " 个") : "已下载的视频都在这里");
-        String[] themes = {"跟随系统", "浅色", "深色"};
-        ((TextView) findViewById(R.id.tvMineSetSub)).setText("下载与外观 · " + themes[Store.getTheme(this)]);
+        syncSettings();
     }
 
     private void openSub(int which) {
@@ -705,17 +698,19 @@ public class MainActivity extends Activity implements JsBridge.Listener {
                 ((TextView) v.findViewById(R.id.tvTaskMeta)).setText(t.progressText());
                 ProgressBar pb = v.findViewById(R.id.pbTask);
                 pb.setProgress(t.progressValue());
-                ImageView pause = v.findViewById(R.id.btnTaskPause);
+                final String tkey = "task:" + t.id;
+                final ImageView check = v.findViewById(R.id.btnCheckTask);
                 final boolean ended = t.state == DlManager.FAILED || t.state == DlManager.DONE;
-                pause.setVisibility(ended ? View.GONE : View.VISIBLE);
-                if (!ended) {
-                    boolean paused = t.isPaused();
-                    pause.setImageResource(paused ? R.drawable.ic_play : R.drawable.ic_pause);
-                    pause.setContentDescription(paused ? "继续" : "暂停");
-                }
-                View.OnClickListener toggle = new View.OnClickListener() {
+                final boolean isSel = selected.contains(tkey);
+                check.setVisibility(selectMode ? View.VISIBLE : View.GONE);
+                check.setAlpha(isSel ? 1f : 0.25f);
+                v.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
+                        if (selectMode) {
+                            toggleKey(tkey);
+                            return;
+                        }
                         if (ended) {
                             return;
                         }
@@ -727,25 +722,16 @@ public class MainActivity extends Activity implements JsBridge.Listener {
                         DownloadService.persist(MainActivity.this);
                         notifyDataSetChanged();
                     }
-                };
-                v.setOnClickListener(toggle);
-                pause.setOnClickListener(toggle);
-                v.findViewById(R.id.btnTaskCancel).setOnClickListener(new View.OnClickListener() {
+                });
+                v.setOnLongClickListener(new View.OnLongClickListener() {
                     @Override
-                    public void onClick(View view) {
-                        new AlertDialog.Builder(MainActivity.this)
-                                .setTitle("取消下载")
-                                .setMessage("未下载完的部分会删除\n" + t.displayName())
-                                .setNegativeButton("继续下载", null)
-                                .setPositiveButton("取消下载", new DialogInterface.OnClickListener() {
-                                    @Override
-                                    public void onClick(DialogInterface d, int w) {
-                                        t.cancel();
-                                        DlFiles.delete(new File(t.partPath));
-                                        DownloadService.persist(MainActivity.this);
-                                        reloadDownloads();
-                                    }
-                                }).show();
+                    public boolean onLongClick(View view) {
+                        if (selectMode) {
+                            toggleKey(tkey);
+                        } else {
+                            enterSelect(tkey);
+                        }
+                        return true;
                     }
                 });
                 return v;
@@ -861,6 +847,18 @@ public class MainActivity extends Activity implements JsBridge.Listener {
         }
     }
 
+    private void toggleKey(String k) {
+        if (selected.contains(k)) {
+            selected.remove(k);
+        } else {
+            selected.add(k);
+        }
+        refreshSelectBar();
+        if (dlAdapter != null) {
+            dlAdapter.notifyDataSetChanged();
+        }
+    }
+
     private void exitSelect() {
         selectMode = false;
         selected.clear();
@@ -893,12 +891,25 @@ public class MainActivity extends Activity implements JsBridge.Listener {
 
     private void deleteSelected() {
         final List<FileItem> sel = selectedFiles();
-        if (sel.isEmpty()) {
+        final List<DlManager.Task> selTasks = new ArrayList<DlManager.Task>();
+        for (String k : selected) {
+            if (k.startsWith("task:")) {
+                try {
+                    DlManager.Task t = DlManager.find(Long.parseLong(k.substring(5)));
+                    if (t != null) {
+                        selTasks.add(t);
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        if (sel.isEmpty() && selTasks.isEmpty()) {
             return;
         }
+        final int total = sel.size() + selTasks.size();
         new AlertDialog.Builder(this)
                 .setTitle("删除选中")
-                .setMessage("删除 " + sel.size() + " 个文件？")
+                .setMessage("删除 " + total + " 项？")
                 .setNegativeButton("取消", null)
                 .setPositiveButton("删除", new DialogInterface.OnClickListener() {
                     @Override
@@ -906,9 +917,17 @@ public class MainActivity extends Activity implements JsBridge.Listener {
                         for (FileItem f : sel) {
                             DlFiles.delete(f.file);
                         }
+                        for (DlManager.Task t : selTasks) {
+                            t.cancel();
+                            DlManager.remove(t);
+                            if (t.partPath != null) {
+                                DlFiles.delete(new File(t.partPath));
+                            }
+                        }
+                        DownloadService.persist(MainActivity.this);
                         exitSelect();
                         reloadDownloads();
-                        Util.toast(MainActivity.this, "已删除 " + sel.size() + " 个");
+                        Util.toast(MainActivity.this, "已删除 " + total + " 项");
                     }
                 }).show();
     }
@@ -978,19 +997,15 @@ public class MainActivity extends Activity implements JsBridge.Listener {
     /* ---------------- 设置 ---------------- */
 
     private void bindSettings() {
-        findViewById(R.id.btnBackSettings).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                closeSub();
-            }
-        });
         android.widget.Switch wifi = findViewById(R.id.swWifiOnly);
-        wifi.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(android.widget.CompoundButton b, boolean checked) {
-                Store.setWifiOnly(MainActivity.this, checked);
-            }
-        });
+        if (wifi != null) {
+            wifi.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+                @Override
+                public void onCheckedChanged(android.widget.CompoundButton b, boolean checked) {
+                    Store.setWifiOnly(MainActivity.this, checked);
+                }
+            });
+        }
         findViewById(R.id.rowDlDir).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -1001,12 +1016,6 @@ public class MainActivity extends Activity implements JsBridge.Listener {
             @Override
             public void onClick(View v) {
                 showThemeDialog();
-            }
-        });
-        findViewById(R.id.rowClearHistory).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                confirmClearHistory();
             }
         });
         findViewById(R.id.rowAbout).setOnClickListener(new View.OnClickListener() {
@@ -1024,10 +1033,18 @@ public class MainActivity extends Activity implements JsBridge.Listener {
 
     private void syncSettings() {
         android.widget.Switch wifi = findViewById(R.id.swWifiOnly);
-        wifi.setChecked(Store.isWifiOnly(this));
-        ((TextView) findViewById(R.id.tvDlDir)).setText(dlDirText());
-        String[] themes = {"跟随系统", "浅色", "深色"};
-        ((TextView) findViewById(R.id.tvTheme)).setText(themes[Store.getTheme(this)]);
+        if (wifi != null) {
+            wifi.setChecked(Store.isWifiOnly(this));
+        }
+        TextView dir = findViewById(R.id.tvDlDir);
+        if (dir != null) {
+            dir.setText(dlDirText());
+        }
+        TextView theme = findViewById(R.id.tvTheme);
+        if (theme != null) {
+            String[] themes = {"跟随系统", "浅色", "深色"};
+            theme.setText(themes[Store.getTheme(this)]);
+        }
     }
 
     private String dlDirText() {

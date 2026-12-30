@@ -222,7 +222,7 @@ public class WebActivity extends Activity implements JsBridge.Listener {
         s.setSupportZoom(true);
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
-        s.setJavaScriptCanOpenWindowsAutomatically(true);
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setSupportMultipleWindows(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
@@ -252,6 +252,9 @@ public class WebActivity extends Activity implements JsBridge.Listener {
                                     Log.i("LB", "sw " + request.getUrl().toString());
                                     noteRequest(request.getUrl().toString(), request.getRequestHeaders());
                                 } catch (Exception ignored) {
+                                }
+                                if (AdBlock.isAdUrl(request.getUrl().toString())) {
+                                    return AdBlock.empty();
                                 }
                                 return null;
                             }
@@ -283,6 +286,9 @@ public class WebActivity extends Activity implements JsBridge.Listener {
                 } catch (Exception ignored) {
                 }
                 try {
+                    if (AdBlock.isAdUrl(request.getUrl().toString())) {
+                        return AdBlock.empty();
+                    }
                     return injectHtml(request);
                 } catch (Exception e) {
                     return null;
@@ -321,6 +327,10 @@ public class WebActivity extends Activity implements JsBridge.Listener {
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                // 非用户手势弹出的新窗口基本都是广告/推广页，直接拦截
+                if (!isUserGesture) {
+                    return false;
+                }
                 final WebView child = new WebView(WebActivity.this);
                 child.setWebViewClient(new WebViewClient() {
                     @Override

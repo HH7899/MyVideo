@@ -20,6 +20,8 @@ import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
+import java.io.File;
+
 /**
  * 本地播放器（已下载的文件）：SurfaceView + MediaPlayer。
  * 点画面显隐控制条，进度会自动记到播放记录里。
@@ -249,19 +251,34 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
     }
 
     private void startPlay(SurfaceHolder holder) {
+        if (mp != null) {
+            return;
+        }
         try {
+            // file:// 直接校验文件是否还在；content:// 交给 provider / MediaPlayer 错误回调
+            if ("file".equals(uri.getScheme())) {
+                File f = new File(uri.getPath());
+                if (!f.exists() || f.length() <= 0) {
+                    Util.toast(this, "文件已不存在或为空");
+                    h.postDelayed(new Runnable() {
+                        @Override
+                        public void run() { finish(); }
+                    }, 600);
+                    return;
+                }
+            }
             mp = new MediaPlayer();
-            mp.setDataSource(this, uri);
             mp.setDisplay(holder);
             mp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                 @Override
                 public void onPrepared(MediaPlayer player) {
+                    int dur = player.getDuration();
                     prepared = true;
                     double resume = Store.resumeAt(LocalPlayerActivity.this, uri.toString());
-                    if (resume > 3 && resume < player.getDuration() / 1000.0 - 5) {
+                    if (dur > 0 && resume > 3 && resume < dur / 1000.0 - 5) {
                         player.seekTo((int) (resume * 1000));
                     }
-                    tvDur.setText(Util.fmtTime(player.getDuration() / 1000.0));
+                    tvDur.setText(Util.fmtTime(dur / 1000.0));
                     if (wantPlay) {
                         player.start();
                         btnPlay.setImageResource(R.drawable.ic_pause);
@@ -282,12 +299,22 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
                 @Override
                 public boolean onError(MediaPlayer player, int what, int extra) {
                     Util.toast(LocalPlayerActivity.this, "这个文件播放不了（可能是加密分片）");
+                    h.postDelayed(new Runnable() {
+                        @Override
+                        public void run() { finish(); }
+                    }, 600);
                     return true;
                 }
             });
+            mp.setDataSource(this, uri);
             mp.prepareAsync();
         } catch (Exception e) {
             Util.toast(this, "打开失败：" + e.getMessage());
+            release();
+            h.postDelayed(new Runnable() {
+                @Override
+                public void run() { finish(); }
+            }, 600);
         }
     }
 

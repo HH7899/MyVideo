@@ -3,6 +3,7 @@
     <item type="id" name="btnBackDownloads" />
     <item type="id" name="barDlAction" />
     <item type="id" name="btnCheckFile" />
+    <item type="id" name="btnCheckTask" />
     <item type="id" name="btnDlDelete" />
     <item type="id" name="btnDlRename" />
     <item type="id" name="btnDlExport" />

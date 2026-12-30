@@ -15,4 +15,6 @@
     <color name="text">#fffbf4e9</color>
     <color name="text2">#ffb4a695</color>
     <color name="text3">#ff7c7060</color>
+    <color name="nav_item">#ffb4a695</color>
+    <color name="nav_item_on">#ffffffff</color>
 </resources>
