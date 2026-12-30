@@ -112,6 +112,7 @@ public class WebActivity extends Activity implements JsBridge.Listener {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ThemeUtil.apply(this);
         setContentView(R.layout.activity_web);
 
         contentRoot = findViewById(R.id.contentRoot);
@@ -417,7 +418,7 @@ public class WebActivity extends Activity implements JsBridge.Listener {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(0xFFFFFFFF);
+        bar.setBackgroundColor(getResources().getColor(R.color.card));
         bar.setPadding(Util.dp(this, 4), Util.dp(this, 6), Util.dp(this, 4), Util.dp(this, 6));
         bar.setElevation(Util.dp(this, 8));
         bottomBar = bar;
@@ -444,7 +445,7 @@ public class WebActivity extends Activity implements JsBridge.Listener {
         pill.setOrientation(LinearLayout.HORIZONTAL);
         pill.setGravity(Gravity.CENTER_VERTICAL);
         android.graphics.drawable.GradientDrawable pg = new android.graphics.drawable.GradientDrawable();
-        pg.setColor(0xFFF4F4F4);
+        pg.setColor(getResources().getColor(R.color.card2));
         pg.setCornerRadius(Util.dp(this, 18));
         pill.setBackground(pg);
         pill.setPadding(Util.dp(this, 14), 0, Util.dp(this, 14), 0);
@@ -934,7 +935,14 @@ public class WebActivity extends Activity implements JsBridge.Listener {
     }
 
     private void grabTitle(final String url) {
-        web.evaluateJavascript("window.__dbTitle?window.__dbTitle():(document.title||'')", new ValueCallback<String>() {
+        String js = "(function(){"
+                + "function meta(n){var m=document.querySelector('meta[property=\"'+n+'\"]')||document.querySelector('meta[name=\"'+n+'\"]');return m?(m.content||''):'';}"
+                + "var t=document.title||'';"
+                + "if(!t||t.trim().length<2){t=meta('og:title')||meta('twitter:title')||'';}"
+                + "if(!t||t.trim().length<2){var h=document.querySelector('h1');if(h)t=h.textContent||'';}"
+                + "return (t||'').trim();"
+                + "})()";
+        web.evaluateJavascript(js, new ValueCallback<String>() {
             @Override
             public void onReceiveValue(String value) {
                 String t = unquote(value);
@@ -1450,12 +1458,12 @@ public class WebActivity extends Activity implements JsBridge.Listener {
         TextView tv = new TextView(this);
         tv.setTextSize(10);
         tv.setTextIsSelectable(true);
-        tv.setTextColor(0xFFDEDEDE);
+        tv.setTextColor(getResources().getColor(R.color.text));
         tv.setPadding(pad, pad, pad, pad);
         tv.setText(sb.toString());
         ScrollView sc = new ScrollView(this);
         sc.addView(tv);
-        sc.setBackgroundColor(0xFF16130A);
+        sc.setBackgroundColor(getResources().getColor(R.color.card));
         new AlertDialog.Builder(this)
                 .setTitle("抓包日志")
                 .setView(sc)

@@ -114,6 +114,7 @@ public class MainActivity extends Activity implements JsBridge.Listener {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ThemeUtil.apply(this);
         setContentView(R.layout.activity_main);
 
         pages = new View[]{findViewById(R.id.pageHome), findViewById(R.id.pageMine)};
@@ -151,10 +152,29 @@ public class MainActivity extends Activity implements JsBridge.Listener {
         bindHistory();
         bindDownloads();
         bindSettings();
-        switchTab(TAB_HOME);
+        restoreState(savedInstanceState);
 
         requestNotiPermission();
         handleIntent(getIntent());
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt("tab", tab);
+        outState.putInt("sub", sub);
+    }
+
+    /** 重建 Activity（如切换配色）后恢复上次所在标签页与子页面，不跳回首页 */
+    private void restoreState(Bundle b) {
+        if (b != null) {
+            tab = b.getInt("tab", TAB_HOME);
+            sub = b.getInt("sub", SUB_NONE);
+        }
+        switchTab(tab);
+        if (sub != SUB_NONE) {
+            openSub(sub);
+        }
     }
 
     @Override
@@ -399,13 +419,6 @@ public class MainActivity extends Activity implements JsBridge.Listener {
     }
 
     private void refreshMine() {
-        if (findViewById(R.id.tvMineHistorySub) == null) {
-            return;
-        }
-        List<Store.Item> h = Store.history(this);
-        ((TextView) findViewById(R.id.tvMineHistorySub)).setText(h.isEmpty() ? "还没有记录" : ("最近 " + h.size() + " 条"));
-        int running = DlManager.runningCount();
-        ((TextView) findViewById(R.id.tvMineDlSub)).setText(running > 0 ? ("正在下载 " + running + " 个") : "已下载的视频都在这里");
         syncSettings();
     }
 
@@ -542,11 +555,20 @@ public class MainActivity extends Activity implements JsBridge.Listener {
                 pb.setVisibility(View.GONE);
                 pos.setVisibility(View.GONE);
             }
-            v.findViewById(R.id.btnDelete).setOnClickListener(new View.OnClickListener() {
+            v.setOnLongClickListener(new View.OnLongClickListener() {
                 @Override
-                public void onClick(View view) {
-                    Store.removeHistory(MainActivity.this, it.url);
-                    reloadHistory();
+                public boolean onLongClick(View view) {
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setMessage("删除这条观看记录？")
+                            .setNegativeButton("取消", null)
+                            .setPositiveButton("删除", new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface d, int which) {
+                                    Store.removeHistory(MainActivity.this, it.url);
+                                    reloadHistory();
+                                }
+                            }).show();
+                    return true;
                 }
             });
             return v;
@@ -749,12 +771,10 @@ public class MainActivity extends Activity implements JsBridge.Listener {
             }
             ((TextView) v.findViewById(R.id.tvMeta)).setText(meta);
             final ImageView check = v.findViewById(R.id.btnCheckFile);
-            final ImageView del = v.findViewById(R.id.btnDeleteFile);
             final boolean isSel = selected.contains(f.path);
             check.setVisibility(selectMode ? View.VISIBLE : View.GONE);
             check.setImageResource(R.drawable.ic_check);
             check.setAlpha(isSel ? 1f : 0.25f);
-            del.setVisibility(selectMode ? View.GONE : View.VISIBLE);
             v.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View view) {
@@ -774,12 +794,6 @@ public class MainActivity extends Activity implements JsBridge.Listener {
                         enterSelect(f.path);
                     }
                     return true;
-                }
-            });
-            del.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View view) {
-                    confirmDeleteFile(f);
                 }
             });
             return v;
@@ -1022,10 +1036,13 @@ public class MainActivity extends Activity implements JsBridge.Listener {
             @Override
             public void onClick(View v) {
                 new AlertDialog.Builder(MainActivity.this)
-                        .setTitle("关于")
-                        .setMessage("轻浏览 · 定制浏览器\n\n版本 " + versionName()
-                                + "\n下载目录：" + dlDirText()
-                                + "\n\n支持 m3u8 / mp4 在线播放与下载，嗅探到视频会在页面底部提示。")
+                        .setTitle("我的视频")
+                        .setMessage("版本 " + versionName()
+                                + "\n\n一款简洁的视频浏览与下载工具。\n"
+                                + "· 在线播放网页视频，支持倍速与续播记录\n"
+                                + "· 自动嗅探 m3u8 / mp4 / 分片视频流\n"
+                                + "· 下载保存到应用私有目录，不进系统相册\n"
+                                + "· 跟随系统深浅色，也可手动切换")
                         .setPositiveButton("好", null).show();
             }
         });
@@ -1059,7 +1076,9 @@ public class MainActivity extends Activity implements JsBridge.Listener {
                     @Override
                     public void onClick(DialogInterface d, int which) {
                         Store.setTheme(MainActivity.this, which);
+                        App.applyTheme(MainActivity.this);
                         d.dismiss();
+                        // 重建当前界面以套用新配色；标签页与子页面状态由 onSaveInstanceState 保留，停留在本页
                         recreate();
                     }
                 }).show();

@@ -57,6 +57,9 @@ public class DownloadService extends Service {
     public static final String EX_UA = "ua";
     public static final String EX_HEADERS = "headers";
 
+    /** 有效成品的最小字节数；小于该值视为残缺/错误页，不作为成品保存 */
+    private static final long MIN_VALID_BYTES = 8192;
+
     private NotificationManager nm;
     private volatile String lastText = "";
 
@@ -228,11 +231,18 @@ public class DownloadService extends Service {
                 }
                 headLen += r;
             }
-            if (new String(head, 0, Math.min(headLen, 64), "UTF-8").startsWith("#EXTM3U")) {
+            String headText = new String(head, 0, Math.min(headLen, 256), "UTF-8").trim();
+            if (headText.startsWith("#EXTM3U")) {
                 in.close();
                 conn.disconnect();
                 new HlsTask(url, task.displayName(), referer, ua, task).run();
                 return;
+            }
+            // 返回的是网页 / 错误页而不是视频流，不保存成残缺文件
+            if (headText.startsWith("<") || headText.startsWith("{")) {
+                in.close();
+                conn.disconnect();
+                throw new Exception("返回的是网页不是视频（可能要登录或地址已失效）");
             }
         }
 
@@ -285,6 +295,14 @@ public class DownloadService extends Service {
                 }
             }
             task.done = written;
+            if (total > 0 && written < total - 1024) {
+                sink.finish(false);
+                throw new Exception("下载不完整（已 " + DlManager.human(written) + " / " + DlManager.human(total) + "）");
+            }
+            if (written < MIN_VALID_BYTES) {
+                sink.finish(false);
+                throw new Exception("视频数据过小，可能是加密分片或错误页");
+            }
             sink.finish(true);
             File f = finalizePart(task, ext);
             task.savedPath = f == null ? null : f.getAbsolutePath();
@@ -873,8 +891,16 @@ public class DownloadService extends Service {
         if (!part.exists()) {
             return null;
         }
+        if (part.length() < MIN_VALID_BYTES) {
+            part.delete();
+            return null;
+        }
         File finalF = DlFiles.uniqueFinal(this, task.displayName(), ext);
         if (part.renameTo(finalF)) {
+            if (finalF.length() < MIN_VALID_BYTES) {
+                finalF.delete();
+                return null;
+            }
             task.savedPath = finalF.getAbsolutePath();
             task.ext = ext;
             return finalF;
@@ -890,12 +916,13 @@ public class DownloadService extends Service {
         }
         File mp4 = DlFiles.uniqueFinal(this, task.displayName(), ".mp4");
         try {
-            if (Mp4Muxer.remux(part.getAbsolutePath(), mp4.getAbsolutePath())) {
+            if (Mp4Muxer.remux(part.getAbsolutePath(), mp4.getAbsolutePath()) && mp4.length() >= MIN_VALID_BYTES) {
                 part.delete();
                 task.savedPath = mp4.getAbsolutePath();
                 task.ext = ".mp4";
                 return mp4;
             }
+            mp4.delete();
         } catch (Throwable t) {
             Log.w(TAG, "remux to mp4 failed, keep ts", t);
         }

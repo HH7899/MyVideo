@@ -10,6 +10,7 @@
     <color name="inputbg">#ff221c13</color>
     <color name="line">#ff382e22</color>
     <color name="railbg">#f217130c</color>
+    <color name="hudbg">#f217130c</color>
     <color name="red">#ffff5a6a</color>
     <color name="stroke">#40ffb020</color>
     <color name="text">#fffbf4e9</color>
