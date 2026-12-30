@@ -184,6 +184,17 @@ public class MainActivity extends Activity implements JsBridge.Listener {
     }
 
     private void handleIntent(Intent intent) {
+        if (intent != null) {
+            // 临时调试直达（复测后移除）：mv_tab=1 我的页；mv_sub=1 记录 / 2 下载
+            int dbgTab = intent.getIntExtra("mv_tab", -1);
+            if (dbgTab == TAB_MINE) {
+                switchTab(TAB_MINE);
+            }
+            int dbgSub = intent.getIntExtra("mv_sub", -1);
+            if (dbgSub == SUB_HISTORY || dbgSub == SUB_DOWNLOADS) {
+                openSub(dbgSub);
+            }
+        }
         if (intent == null || intent.getData() == null) {
             return;
         }

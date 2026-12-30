@@ -300,7 +300,7 @@ public class LocalPlayerActivity extends Activity implements SurfaceHolder.Callb
             mp.setOnErrorListener(new MediaPlayer.OnErrorListener() {
                 @Override
                 public boolean onError(MediaPlayer player, int what, int extra) {
-                    Util.toast(LocalPlayerActivity.this, "这个文件播放不了（可能是加密分片）");
+                    Util.toast(LocalPlayerActivity.this, "该视频格式不支持或文件已损坏，无法播放");
                     h.postDelayed(new Runnable() {
                         @Override
                         public void run() { finish(); }
