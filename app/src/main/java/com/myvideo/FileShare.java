@@ -5,7 +5,6 @@ import android.content.ContentValues;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
-import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 
 import java.io.File;
@@ -23,7 +22,7 @@ public class FileShare extends ContentProvider {
     }
 
     private File dir() {
-        return new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), DownloadService.DIR);
+        return DlFiles.dir(getContext());
     }
 
     private File fileOf(Uri uri) {

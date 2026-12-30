@@ -5,16 +5,11 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
-import android.content.ContentResolver;
-import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Environment;
 import android.os.IBinder;
-import android.provider.DocumentsContract;
-import android.provider.MediaStore;
 import android.util.Log;
 import android.webkit.CookieManager;
 
@@ -70,6 +65,35 @@ public class DownloadService extends Service {
         return null;
     }
 
+    private long lastPersist = 0;
+
+    /** 把当前下载任务快照写入本地（供进程重启后恢复） */
+    public static void persist(Context c) {
+        if (c == null) {
+            return;
+        }
+        Store.saveDlTasks(c, DlManager.list());
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        // 进程重启后先把上次未完成的任务恢复到内存
+        try {
+            DlManager.restore(Store.loadDlTasks(this));
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** 进度节流落盘，避免高频写 SP */
+    private void persistThrottled() {
+        long now = System.currentTimeMillis();
+        if (now - lastPersist >= 2000) {
+            lastPersist = now;
+            persist(this);
+        }
+    }
+
     public static void start(Context c, String url, String name, String referer, String ua, String headersJson) {
         if (url == null || url.length() == 0) {
             return;
@@ -116,6 +140,7 @@ public class DownloadService extends Service {
         }
 
         final DlManager.Task task = DlManager.add(name, url, referer, ua, headers);
+        persist(this);
         startForeground(NOTI_ID, buildNoti("准备下载…", 0, true));
 
         new Thread(new Runnable() {
@@ -155,6 +180,7 @@ public class DownloadService extends Service {
             DlManager.remove(task);
         }
         notifyDone(msg, ok);
+        persist(this);
         if (DlManager.list().isEmpty()) {
             stopForeground(false);
             stopSelf();
@@ -172,32 +198,46 @@ public class DownloadService extends Service {
     /* ---------------- 直链 ---------------- */
 
     private void direct(String url, String name, String referer, String ua, DlManager.Task task) throws Exception {
+        boolean resume = task.partPath != null && new File(task.partPath).exists() && task.done > 0 && task.total > 0;
+
         HttpURLConnection conn = open(url, referer, ua, task);
+        if (resume) {
+            conn.setRequestProperty("Range", "bytes=" + task.done + "-");
+        }
         int code = conn.getResponseCode();
         if (code >= 400) {
             throw new Exception("HTTP " + code);
         }
+
+        // 真实文件名：Content-Disposition
+        String dispName = fileNameFromDisposition(conn.getHeaderField("Content-Disposition"));
+        if (dispName != null && dispName.length() > 0) {
+            task.realName = DlManager.Task.stripExt(dispName);
+        }
+
         InputStream in = conn.getInputStream();
 
-        // 先看开头是不是 m3u8（有些站把 m3u8 伪装成 .mp4）
+        // 先看开头是不是 m3u8（有些站把 m3u8 伪装成 .mp4）；续传时跳过
         byte[] head = new byte[8192];
         int headLen = 0;
-        while (headLen < 8192) {
-            int r = in.read(head, headLen, 8192 - headLen);
-            if (r <= 0) {
-                break;
+        if (!resume) {
+            while (headLen < 8192) {
+                int r = in.read(head, headLen, 8192 - headLen);
+                if (r <= 0) {
+                    break;
+                }
+                headLen += r;
             }
-            headLen += r;
-        }
-        if (new String(head, 0, Math.min(headLen, 64), "UTF-8").startsWith("#EXTM3U")) {
-            in.close();
-            conn.disconnect();
-            new HlsTask(url, name, referer, ua, task).run();
-            return;
+            if (new String(head, 0, Math.min(headLen, 64), "UTF-8").startsWith("#EXTM3U")) {
+                in.close();
+                conn.disconnect();
+                new HlsTask(url, task.displayName(), referer, ua, task).run();
+                return;
+            }
         }
 
         String contentType = conn.getContentType();
-        long total = conn.getContentLength();
+        long total = task.total > 0 ? task.total : conn.getContentLength();
         if (total <= 0) {
             String range = conn.getHeaderField("Content-Range");
             if (range != null) {
@@ -210,17 +250,22 @@ public class DownloadService extends Service {
                 }
             }
         }
-        String mime = contentType == null || contentType.length() == 0 ? Util.guessMime(name) : contentType;
-        if (mime.contains(";")) {
-            mime = mime.substring(0, mime.indexOf(';'));
+        task.total = total;
+        String ext = extForDirect(url, contentType);
+
+        boolean supportRange = resume && code == 206;
+        if (resume && !supportRange) {
+            // 服务端不支持续传，删掉半成品从头写
+            new File(task.partPath).delete();
+            task.done = 0;
+            resume = false;
         }
 
-        Sink sink = openSink(name, mime);
-        task.total = total;
+        Sink sink = openPartSink(task, task.displayName(), ext, resume && supportRange);
         task.text = "下载中";
-        long written = 0;
+        long written = task.done;
         try {
-            if (headLen > 0) {
+            if (!resume && headLen > 0) {
                 sink.out.write(head, 0, headLen);
                 written = headLen;
                 task.done = written;
@@ -241,7 +286,8 @@ public class DownloadService extends Service {
             }
             task.done = written;
             sink.finish(true);
-            task.savedPath = sink.displayPath();
+            File f = finalizePart(task, ext);
+            task.savedPath = f == null ? null : f.getAbsolutePath();
         } catch (Throwable t) {
             sink.finish(false);
             throw t;
@@ -252,6 +298,44 @@ public class DownloadService extends Service {
             }
             conn.disconnect();
         }
+    }
+
+    /** 直链按地址/响应头判断后缀，默认 mp4 */
+    private String extForDirect(String url, String mime) {
+        String u = url == null ? "" : url.toLowerCase();
+        if (u.contains(".flv")) return ".flv";
+        if (u.contains(".mkv")) return ".mkv";
+        if (u.contains(".webm")) return ".webm";
+        if (u.contains(".mp3") || u.contains(".m4a")) return ".m4a";
+        if (mime != null) {
+            if (mime.contains("x-flv")) return ".flv";
+            if (mime.contains("matroska")) return ".mkv";
+            if (mime.contains("webm")) return ".webm";
+            if (mime.contains("mpeg") || mime.contains("audio/mp3")) return ".mp3";
+        }
+        return ".mp4";
+    }
+
+    /** 解析 Content-Disposition 里的真实文件名 */
+    private String fileNameFromDisposition(String cd) {
+        if (cd == null || cd.length() == 0) {
+            return null;
+        }
+        Matcher m = Pattern.compile("filename\\*\\s*=\\s*[^']*'([^;]+)").matcher(cd);
+        if (m.find()) {
+            try {
+                String v = Uri.decode(m.group(1).trim());
+                if (v.length() > 0) {
+                    return v;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        m = Pattern.compile("filename\\s*=\\s*\"?([^\";]+)\"?").matcher(cd);
+        if (m.find()) {
+            return m.group(1).trim();
+        }
+        return null;
     }
 
     /* ---------------- HLS ---------------- */
@@ -345,27 +429,24 @@ public class DownloadService extends Service {
                 throw new Exception("m3u8 里没有分片");
             }
 
-            String outName = name;
-            String mime;
-            if (mapUri != null) {
-                mime = "video/mp4";
-                if (outName.toLowerCase().endsWith(".ts")) {
-                    outName = outName.substring(0, outName.length() - 3) + ".mp4";
-                }
-            } else {
-                mime = "video/mp2t";
-            }
+            boolean fmp4 = mapUri != null;
+            boolean resume = task.segDone > 0 && task.partPath != null
+                    && new File(task.partPath).exists();
+            String ext = fmp4 ? ".mp4" : ".ts";
 
-            Sink sink = openSink(outName, mime);
+            Sink sink = openPartSink(task, task.displayName(), ext, resume);
             int count = segments.size();
-            task.total = 0;
-            task.pct = 0;
-            task.text = "合并分片 0/" + count;
+            int start = resume ? task.segDone : 0;
+            task.total = count;
+            task.pct = start * 100 / count;
+            task.text = "合并分片 " + start + "/" + count;
 
             byte[] key = null;
             try {
                 if (mapUri != null) {
-                    sink.out.write(fetchBytes(mapUri, referer, ua, task));
+                    if (!resume) {
+                        sink.out.write(fetchBytes(mapUri, referer, ua, task));
+                    }
                 }
                 if (keyUri != null) {
                     key = fetchBytes(keyUri, referer, ua, task);
@@ -378,9 +459,9 @@ public class DownloadService extends Service {
                 final List<String> segList = segments;
                 final List<long[]> rangeList = ranges;
                 HashMap<Integer, Future<byte[]>> futures = new HashMap<Integer, Future<byte[]>>();
-                int next = 0;
+                int next = start;
                 try {
-                    for (int i = 0; i < count; i++) {
+                    for (int i = start; i < count; i++) {
                         while (next < count && next - i < 4) {
                             final int idx = next;
                             futures.put(idx, pool.submit(new Callable<byte[]>() {
@@ -397,6 +478,7 @@ public class DownloadService extends Service {
                             data = decrypt(data, key, iv, mediaSeq + i);
                         }
                         sink.out.write(data);
+                        task.segDone = i + 1;
                         task.done = i + 1;
                         task.pct = (i + 1) * 100 / count;
                         task.text = "合并分片 " + (i + 1) + "/" + count;
@@ -405,7 +487,8 @@ public class DownloadService extends Service {
                         }
                     }
                     sink.finish(true);
-                    task.savedPath = sink.displayPath();
+                    File finalFile = fmp4 ? finalizePart(task, ".mp4") : remuxToMp4OrKeep(task);
+                    task.savedPath = finalFile == null ? null : finalFile.getAbsolutePath();
                 } catch (Throwable t) {
                     sink.finish(false);
                     throw t instanceof Exception ? (Exception) t : new Exception(t);
@@ -731,19 +814,15 @@ public class DownloadService extends Service {
         return out;
     }
 
-    /* ---------------- 落盘 ---------------- */
+    /* ---------------- 落盘（私有目录，不进相册） ---------------- */
 
     class Sink {
         File file;
         OutputStream out;
-        Uri uri;
         String name;
 
         String displayPath() {
-            if (name != null) {
-                return name;
-            }
-            return uri == null ? "" : uri.toString();
+            return name == null ? "" : name;
         }
 
         void finish(boolean ok) {
@@ -752,105 +831,75 @@ public class DownloadService extends Service {
                 out.close();
             } catch (Exception ignored) {
             }
-            if (uri != null) {
-                try {
-                    boolean saf = "com.android.externalstorage.documents".equals(uri.getAuthority())
-                            || "com.android.providers.downloads.documents".equals(uri.getAuthority());
-                    if (!saf) {
-                        ContentValues cv = new ContentValues();
-                        cv.put("is_pending", ok ? 0 : 1);
-                        try {
-                            getContentResolver().update(uri, cv, null, null);
-                        } catch (Exception ignored) {
-                        }
-                    }
-                    if (ok) {
-                        return;
-                    }
-                    if (saf) {
-                        DocumentsContract.deleteDocument(getContentResolver(), uri);
-                    } else {
-                        getContentResolver().delete(uri, null, null);
-                    }
-                } catch (Exception ignored) {
-                }
-            } else if (file != null && !ok) {
+            if (!ok && file != null) {
                 file.delete();
             }
         }
     }
 
-    private String baseDirName() {
-        return Store.getDlDir(this) == 0 ? Environment.DIRECTORY_DOWNLOADS : Environment.DIRECTORY_MOVIES;
+    /** 打开半成品 .part 输出流；append=true 时断点续传追加 */
+    private Sink openPartSink(DlManager.Task task, String baseName, String ext, boolean append) throws Exception {
+        Sink sink = new Sink();
+        String base = Util.cleanName(baseName);
+        if (base.length() == 0) {
+            base = "视频";
+        }
+        File part;
+        if (task.partPath != null && new File(task.partPath).exists()) {
+            // 续传：复用已记录的半成品路径
+            part = new File(task.partPath);
+        } else {
+            part = new File(DlFiles.dir(this), base + ext + ".part");
+            int i = 1;
+            while (part.exists() && !append && i < 100) {
+                part = new File(DlFiles.dir(this), base + "_" + i + ext + ".part");
+                i++;
+            }
+        }
+        task.partPath = part.getAbsolutePath();
+        FileOutputStream fos = new FileOutputStream(part, append);
+        sink.file = part;
+        sink.out = new BufferedOutputStream(fos, 262144);
+        sink.name = base + ext;
+        return sink;
     }
 
-    private Sink openSink(String name, String mime) throws Exception {
-        Sink sink = new Sink();
-        sink.name = name;
+    /** 任务收尾：半成品重命名为正式文件；返回正式文件，失败返回 null */
+    private File finalizePart(DlManager.Task task, String ext) {
+        if (task.partPath == null) {
+            return null;
+        }
+        File part = new File(task.partPath);
+        if (!part.exists()) {
+            return null;
+        }
+        File finalF = DlFiles.uniqueFinal(this, task.displayName(), ext);
+        if (part.renameTo(finalF)) {
+            task.savedPath = finalF.getAbsolutePath();
+            task.ext = ext;
+            return finalF;
+        }
+        return null;
+    }
 
-        String tree = Store.getDlTree(this);
-        if (tree != null && tree.length() > 0) {
-            Uri treeUri = Uri.parse(tree);
-            ContentResolver cr = getContentResolver();
-            Uri doc = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri));
-            Uri created = null;
-            try {
-                created = DocumentsContract.createDocument(cr, doc, mime, name);
-            } catch (Exception ignored) {
-            }
-            if (created == null) {
-                created = DocumentsContract.createDocument(cr, doc, mime,
-                        name.replaceFirst("(\\.[^.]+)$", "_" + (System.currentTimeMillis() % 100000) + "$1"));
-            }
-            if (created == null) {
-                throw new Exception("无法在所选目录创建文件");
-            }
-            OutputStream os = cr.openOutputStream(created);
-            if (os == null) {
-                throw new Exception("无法写入文件");
-            }
-            sink.uri = created;
-            sink.out = new BufferedOutputStream(os, 262144);
-            return sink;
+    /** ts 拼合产物尝试重封装为 mp4；不支持的编码回退保留 .ts */
+    private File remuxToMp4OrKeep(DlManager.Task task) {
+        File part = new File(task.partPath);
+        if (!part.exists()) {
+            return null;
         }
-
-        if (Build.VERSION.SDK_INT >= 29) {
-            ContentResolver cr = getContentResolver();
-            ContentValues cv = new ContentValues();
-            cv.put("_display_name", name);
-            cv.put("mime_type", mime);
-            cv.put("relative_path", baseDirName() + "/" + DIR);
-            cv.put("is_pending", 1);
-            Uri collection = Store.getDlDir(this) == 0
-                    ? MediaStore.Downloads.EXTERNAL_CONTENT_URI
-                    : MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
-            Uri created = cr.insert(collection, cv);
-            if (created == null) {
-                throw new Exception("无法创建文件");
+        File mp4 = DlFiles.uniqueFinal(this, task.displayName(), ".mp4");
+        try {
+            if (Mp4Muxer.remux(part.getAbsolutePath(), mp4.getAbsolutePath())) {
+                part.delete();
+                task.savedPath = mp4.getAbsolutePath();
+                task.ext = ".mp4";
+                return mp4;
             }
-            OutputStream os = cr.openOutputStream(created);
-            if (os == null) {
-                throw new Exception("无法写入文件");
-            }
-            sink.uri = created;
-            sink.out = new BufferedOutputStream(os, 262144);
-            return sink;
+        } catch (Throwable t) {
+            Log.w(TAG, "remux to mp4 failed, keep ts", t);
         }
-
-        File dir = new File(Environment.getExternalStoragePublicDirectory(baseDirName()), DIR);
-        if (!dir.exists()) {
-            dir.mkdirs();
-        }
-        File target = new File(dir, name);
-        int i = 1;
-        while (target.exists()) {
-            target = new File(dir, name.replaceFirst("(\\.[^.]+)$", "_" + i + "$1"));
-            i++;
-        }
-        sink.file = target;
-        sink.name = target.getAbsolutePath();
-        sink.out = new BufferedOutputStream(new FileOutputStream(target), 262144);
-        return sink;
+        return finalizePart(task, ".ts");
     }
 
     /* ---------------- 通知 ---------------- */
@@ -892,6 +941,7 @@ public class DownloadService extends Service {
             return;
         }
         lastText = text;
+        persistThrottled();
         try {
             nm.notify(NOTI_ID, buildNoti(text, pct, pct <= 0));
         } catch (Exception ignored) {

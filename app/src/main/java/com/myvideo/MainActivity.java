@@ -2,19 +2,14 @@ package com.myvideo;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ContentUris;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.database.Cursor;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.MediaStore;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -73,11 +68,27 @@ public class MainActivity extends Activity implements JsBridge.Listener {
     private final List<Object> dlRows = new ArrayList<Object>();
     private final List<FileItem> files = new ArrayList<FileItem>();
 
+    /** 下载页多选模式 */
+    private boolean selectMode = false;
+    private final java.util.Set<String> selected = new java.util.HashSet<String>();
+    private View barDlAction;
+    private TextView tvSelectCount;
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable ticker = new Runnable() {
         @Override
         public void run() {
-            if (sub == SUB_DOWNLOADS && dlAdapter != null) {
+            if (sub != SUB_DOWNLOADS || dlAdapter == null) {
+                return;
+            }
+            boolean busy = false;
+            for (DlManager.Task t : DlManager.list()) {
+                if (t.state == DlManager.RUNNING || t.state == DlManager.PAUSED) {
+                    busy = true;
+                    break;
+                }
+            }
+            if (busy) {
                 dlAdapter.notifyDataSetChanged();
                 handler.postDelayed(this, 700);
             }
@@ -85,11 +96,11 @@ public class MainActivity extends Activity implements JsBridge.Listener {
     };
 
     public static class FileItem {
+        public File file;
         public String name;
         public long size;
-        public Uri uri;
-        public String path;
         public long time;
+        public String path;
     }
 
     public static class Section {
@@ -128,6 +139,12 @@ public class MainActivity extends Activity implements JsBridge.Listener {
                 switchTab(TAB_MINE);
             }
         });
+
+        // 进程重启后先恢复上次未完成的下载任务
+        try {
+            DlManager.restore(Store.loadDlTasks(this));
+        } catch (Exception ignored) {
+        }
 
         bindHome();
         bindMine();
@@ -418,6 +435,8 @@ public class MainActivity extends Activity implements JsBridge.Listener {
 
     private void closeSub() {
         sub = SUB_NONE;
+        selectMode = false;
+        selected.clear();
         subWrap.setVisibility(View.GONE);
         handler.removeCallbacks(ticker);
         refreshMine();
@@ -548,12 +567,43 @@ public class MainActivity extends Activity implements JsBridge.Listener {
         emptyDl = findViewById(R.id.emptyDl);
         dlAdapter = new DlAdapter();
         listDl.setAdapter(dlAdapter);
+        barDlAction = findViewById(R.id.barDlAction);
+        tvSelectCount = findViewById(R.id.tvSelectCount);
         findViewById(R.id.btnBackDownloads).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                closeSub();
+                if (selectMode) {
+                    exitSelect();
+                } else {
+                    closeSub();
+                }
             }
         });
+        findViewById(R.id.btnDlDelete).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                deleteSelected();
+            }
+        });
+        findViewById(R.id.btnDlRename).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                renameSelected();
+            }
+        });
+        findViewById(R.id.btnDlExport).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                exportSelected();
+            }
+        });
+        findViewById(R.id.btnDlShare).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                shareSelected();
+            }
+        });
+        refreshSelectBar();
     }
 
     private void reloadDownloads() {
@@ -579,81 +629,20 @@ public class MainActivity extends Activity implements JsBridge.Listener {
         }
     }
 
-    /** 扫下载目录：29+ 走 MediaStore，老系统直接列目录 */
+    /** 扫私有下载目录（不经过 MediaStore，相册不可见） */
     private void scanFiles() {
+        files.clear();
         try {
-            if (Build.VERSION.SDK_INT >= 29) {
-                queryMediaStore(MediaStore.Downloads.EXTERNAL_CONTENT_URI);
-                queryMediaStore(MediaStore.Video.Media.EXTERNAL_CONTENT_URI);
-            } else {
-                File a = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), DownloadService.DIR);
-                File b = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), DownloadService.DIR);
-                scanDir(a);
-                scanDir(b);
+            for (File f : DlFiles.list(this)) {
+                FileItem item = new FileItem();
+                item.file = f;
+                item.name = f.getName();
+                item.size = f.length();
+                item.time = f.lastModified();
+                item.path = f.getAbsolutePath();
+                files.add(item);
             }
         } catch (Exception ignored) {
-        }
-    }
-
-    private void queryMediaStore(Uri collection) {
-        String[] projection = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
-                MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_ADDED, MediaStore.MediaColumns.RELATIVE_PATH};
-        Cursor c = null;
-        try {
-            c = getContentResolver().query(collection, projection, null, null,
-                    MediaStore.MediaColumns.DATE_ADDED + " DESC");
-            if (c == null) {
-                return;
-            }
-            int nameIdx = c.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME);
-            int sizeIdx = c.getColumnIndex(MediaStore.MediaColumns.SIZE);
-            int timeIdx = c.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED);
-            int pathIdx = c.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH);
-            int limit = 0;
-            while (c.moveToNext() && limit < 200) {
-                String path = pathIdx >= 0 ? c.getString(pathIdx) : "";
-                if (path == null || !path.contains(DownloadService.DIR)) {
-                    continue;
-                }
-                FileItem f = new FileItem();
-                f.name = c.getString(nameIdx);
-                f.size = c.getLong(sizeIdx);
-                f.time = c.getLong(timeIdx) * 1000;
-                f.uri = ContentUris.withAppendedId(collection, c.getLong(c.getColumnIndex(MediaStore.MediaColumns._ID)));
-                files.add(f);
-                limit++;
-            }
-        } catch (Exception ignored) {
-        } finally {
-            if (c != null) {
-                c.close();
-            }
-        }
-    }
-
-    private void scanDir(File dir) {
-        File[] arr = dir.listFiles();
-        if (arr == null) {
-            return;
-        }
-        for (File f : arr) {
-            if (!f.isFile()) {
-                continue;
-            }
-            String n = f.getName().toLowerCase();
-            if (!(n.endsWith(".mp4") || n.endsWith(".ts") || n.endsWith(".mkv") || n.endsWith(".flv")
-                    || n.endsWith(".webm") || n.endsWith(".mp3") || n.endsWith(".m4a"))) {
-                continue;
-            }
-            FileItem item = new FileItem();
-            item.name = f.getName();
-            item.size = f.length();
-            item.time = f.lastModified();
-            item.path = f.getAbsolutePath();
-            files.add(item);
-            if (files.size() >= 200) {
-                return;
-            }
         }
     }
 
@@ -700,7 +689,7 @@ public class MainActivity extends Activity implements JsBridge.Listener {
             LayoutInflater inf = LayoutInflater.from(MainActivity.this);
             if (o instanceof Section) {
                 View v = convertView;
-                if (v == null || v.findViewById(R.id.tvSub) != null) {
+                if (v == null || v.findViewById(R.id.tvTitle) == null) {
                     v = inf.inflate(R.layout.item_section, parent, false);
                 }
                 ((TextView) v.findViewById(R.id.tvTitle)).setText(((Section) o).title);
@@ -712,34 +701,48 @@ public class MainActivity extends Activity implements JsBridge.Listener {
                 if (v == null || v.findViewById(R.id.tvTaskName) == null) {
                     v = inf.inflate(R.layout.item_task, parent, false);
                 }
-                ((TextView) v.findViewById(R.id.tvTaskName)).setText(t.name);
+                ((TextView) v.findViewById(R.id.tvTaskName)).setText(t.displayName());
                 ((TextView) v.findViewById(R.id.tvTaskMeta)).setText(t.progressText());
                 ProgressBar pb = v.findViewById(R.id.pbTask);
                 pb.setProgress(t.progressValue());
                 ImageView pause = v.findViewById(R.id.btnTaskPause);
-                pause.setVisibility(t.state == DlManager.FAILED || t.state == DlManager.DONE ? View.GONE : View.VISIBLE);
-                pause.setOnClickListener(new View.OnClickListener() {
+                final boolean ended = t.state == DlManager.FAILED || t.state == DlManager.DONE;
+                pause.setVisibility(ended ? View.GONE : View.VISIBLE);
+                if (!ended) {
+                    boolean paused = t.isPaused();
+                    pause.setImageResource(paused ? R.drawable.ic_play : R.drawable.ic_pause);
+                    pause.setContentDescription(paused ? "继续" : "暂停");
+                }
+                View.OnClickListener toggle = new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
+                        if (ended) {
+                            return;
+                        }
                         if (t.isPaused()) {
                             t.resume();
                         } else {
                             t.pause();
                         }
+                        DownloadService.persist(MainActivity.this);
                         notifyDataSetChanged();
                     }
-                });
+                };
+                v.setOnClickListener(toggle);
+                pause.setOnClickListener(toggle);
                 v.findViewById(R.id.btnTaskCancel).setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
                         new AlertDialog.Builder(MainActivity.this)
                                 .setTitle("取消下载")
-                                .setMessage("未下载完的部分会删除\n" + t.name)
+                                .setMessage("未下载完的部分会删除\n" + t.displayName())
                                 .setNegativeButton("继续下载", null)
                                 .setPositiveButton("取消下载", new DialogInterface.OnClickListener() {
                                     @Override
                                     public void onClick(DialogInterface d, int w) {
                                         t.cancel();
+                                        DlFiles.delete(new File(t.partPath));
+                                        DownloadService.persist(MainActivity.this);
                                         reloadDownloads();
                                     }
                                 }).show();
@@ -759,16 +762,38 @@ public class MainActivity extends Activity implements JsBridge.Listener {
                 meta += " · " + new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(new Date(f.time));
             }
             ((TextView) v.findViewById(R.id.tvMeta)).setText(meta);
-            v.findViewById(R.id.btnDeleteFile).setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View view) {
-                    confirmDeleteFile(f);
-                }
-            });
+            final ImageView check = v.findViewById(R.id.btnCheckFile);
+            final ImageView del = v.findViewById(R.id.btnDeleteFile);
+            final boolean isSel = selected.contains(f.path);
+            check.setVisibility(selectMode ? View.VISIBLE : View.GONE);
+            check.setImageResource(R.drawable.ic_check);
+            check.setAlpha(isSel ? 1f : 0.25f);
+            del.setVisibility(selectMode ? View.GONE : View.VISIBLE);
             v.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View view) {
-                    playLocal(f);
+                    if (selectMode) {
+                        toggleSelect(f);
+                    } else {
+                        playLocal(f);
+                    }
+                }
+            });
+            v.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View view) {
+                    if (selectMode) {
+                        toggleSelect(f);
+                    } else {
+                        enterSelect(f.path);
+                    }
+                    return true;
+                }
+            });
+            del.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    confirmDeleteFile(f);
                 }
             });
             return v;
@@ -787,8 +812,8 @@ public class MainActivity extends Activity implements JsBridge.Listener {
 
     private void playLocal(FileItem f) {
         Intent i = new Intent(this, LocalPlayerActivity.class);
-        if (f.uri != null) {
-            i.putExtra(LocalPlayerActivity.EXTRA_URI, f.uri.toString());
+        if (f.file != null) {
+            i.putExtra(LocalPlayerActivity.EXTRA_URI, FileShare.uriFor(f.file).toString());
         } else {
             i.putExtra(LocalPlayerActivity.EXTRA_URI, "file://" + f.path);
         }
@@ -804,18 +829,150 @@ public class MainActivity extends Activity implements JsBridge.Listener {
                 .setPositiveButton("删除", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int w) {
-                        try {
-                            if (f.uri != null) {
-                                getContentResolver().delete(f.uri, null, null);
-                            } else if (f.path != null) {
-                                new File(f.path).delete();
-                            }
-                        } catch (Exception e) {
+                        if (!DlFiles.delete(f.file)) {
                             Util.toast(MainActivity.this, "删除失败");
                         }
                         reloadDownloads();
                     }
                 }).show();
+    }
+
+    /* ---------------- 多选模式 ---------------- */
+
+    private void enterSelect(String path) {
+        selectMode = true;
+        selected.clear();
+        selected.add(path);
+        refreshSelectBar();
+        if (dlAdapter != null) {
+            dlAdapter.notifyDataSetChanged();
+        }
+    }
+
+    private void toggleSelect(FileItem f) {
+        if (selected.contains(f.path)) {
+            selected.remove(f.path);
+        } else {
+            selected.add(f.path);
+        }
+        refreshSelectBar();
+        if (dlAdapter != null) {
+            dlAdapter.notifyDataSetChanged();
+        }
+    }
+
+    private void exitSelect() {
+        selectMode = false;
+        selected.clear();
+        refreshSelectBar();
+        if (dlAdapter != null) {
+            dlAdapter.notifyDataSetChanged();
+        }
+    }
+
+    private void refreshSelectBar() {
+        if (barDlAction == null) {
+            return;
+        }
+        barDlAction.setVisibility(selectMode ? View.VISIBLE : View.GONE);
+        if (tvSelectCount != null) {
+            tvSelectCount.setText("已选 " + selected.size());
+            tvSelectCount.setVisibility(selectMode ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private List<FileItem> selectedFiles() {
+        List<FileItem> out = new ArrayList<FileItem>();
+        for (FileItem f : files) {
+            if (selected.contains(f.path)) {
+                out.add(f);
+            }
+        }
+        return out;
+    }
+
+    private void deleteSelected() {
+        final List<FileItem> sel = selectedFiles();
+        if (sel.isEmpty()) {
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("删除选中")
+                .setMessage("删除 " + sel.size() + " 个文件？")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("删除", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        for (FileItem f : sel) {
+                            DlFiles.delete(f.file);
+                        }
+                        exitSelect();
+                        reloadDownloads();
+                        Util.toast(MainActivity.this, "已删除 " + sel.size() + " 个");
+                    }
+                }).show();
+    }
+
+    private void renameSelected() {
+        List<FileItem> sel = selectedFiles();
+        if (sel.size() != 1) {
+            Util.toast(this, "重命名请单选一个文件");
+            return;
+        }
+        final FileItem f = sel.get(0);
+        final EditText et = new EditText(this);
+        et.setText(DlManager.Task.stripExt(f.name));
+        new AlertDialog.Builder(this)
+                .setTitle("重命名")
+                .setView(et)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("确定", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        String n = et.getText().toString().trim();
+                        if (n.length() == 0) {
+                            return;
+                        }
+                        File nf = DlFiles.rename(f.file, n);
+                        if (nf != null) {
+                            reloadDownloads();
+                        } else {
+                            Util.toast(MainActivity.this, "重命名失败");
+                        }
+                    }
+                }).show();
+    }
+
+    private void exportSelected() {
+        List<FileItem> sel = selectedFiles();
+        if (sel.isEmpty()) {
+            return;
+        }
+        int ok = 0;
+        for (FileItem f : sel) {
+            if (DlFiles.exportToDownloads(this, f.file) != null) {
+                ok++;
+            }
+        }
+        Util.toast(this, "已保存到下载目录 " + ok + "/" + sel.size());
+        exitSelect();
+    }
+
+    private void shareSelected() {
+        List<FileItem> sel = selectedFiles();
+        if (sel.isEmpty()) {
+            return;
+        }
+        if (sel.size() > 1) {
+            Util.toast(this, "一次只能分享一个文件");
+            return;
+        }
+        try {
+            Intent si = DlFiles.shareIntent(sel.get(0).file);
+            startActivity(Intent.createChooser(si, "分享到"));
+        } catch (Exception e) {
+            Util.toast(this, "没有可用的分享应用");
+        }
     }
 
     /* ---------------- 设置 ---------------- */
@@ -837,7 +994,7 @@ public class MainActivity extends Activity implements JsBridge.Listener {
         findViewById(R.id.rowDlDir).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                showDlDirDialog();
+                Util.toast(MainActivity.this, "下载保存在应用私有目录，不进相册");
             }
         });
         findViewById(R.id.rowTheme).setOnClickListener(new View.OnClickListener() {
@@ -874,61 +1031,7 @@ public class MainActivity extends Activity implements JsBridge.Listener {
     }
 
     private String dlDirText() {
-        String tree = Store.getDlTreeName(this);
-        if (tree != null && tree.length() > 0) {
-            return tree;
-        }
-        return Store.getDlDir(this) == 0 ? "Download/" + DownloadService.DIR : "Movies/" + DownloadService.DIR;
-    }
-
-    private void showDlDirDialog() {
-        final String[] items = {"手机存储/Download/" + DownloadService.DIR, "手机存储/Movies/" + DownloadService.DIR, "自选文件夹"};
-        new AlertDialog.Builder(this)
-                .setTitle("默认下载位置")
-                .setItems(items, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface d, int which) {
-                        if (which == 2) {
-                            pickTree();
-                        } else {
-                            Store.setDlDir(MainActivity.this, which);
-                            Store.setDlTree(MainActivity.this, "");
-                            Store.setDlTreeName(MainActivity.this, "");
-                            syncSettings();
-                        }
-                    }
-                }).show();
-    }
-
-    private void pickTree() {
-        if (Build.VERSION.SDK_INT < 21) {
-            Util.toast(this, "系统版本不支持");
-            return;
-        }
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        try {
-            startActivityForResult(i, 1001);
-        } catch (Exception e) {
-            Util.toast(this, "没有可用的文件选择器");
-        }
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == 1001 && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            Uri tree = data.getData();
-            try {
-                getContentResolver().takePersistableUriPermission(tree,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            } catch (Exception ignored) {
-            }
-            Store.setDlTree(this, tree.toString());
-            Store.setDlTreeName(this, tree.getLastPathSegment());
-            syncSettings();
-        }
+        return "应用私有目录 · 不进相册";
     }
 
     private void showThemeDialog() {

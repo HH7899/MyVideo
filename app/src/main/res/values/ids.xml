@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item type="id" name="btnBackDownloads" />
+    <item type="id" name="barDlAction" />
+    <item type="id" name="btnCheckFile" />
+    <item type="id" name="btnDlDelete" />
+    <item type="id" name="btnDlRename" />
+    <item type="id" name="btnDlExport" />
+    <item type="id" name="btnDlShare" />
+    <item type="id" name="tvSelectCount" />
     <item type="id" name="btnBackHistory" />
     <item type="id" name="btnBackSettings" />
     <item type="id" name="btnBackTop" />
@@ -73,6 +80,7 @@
     <item type="id" name="swWifiOnly" />
     <item type="id" name="topBar" />
     <item type="id" name="tvClock" />
+    <item type="id" name="tvEmptyDl" />
     <item type="id" name="tvDlDir" />
     <item type="id" name="tvGrabbing" />
     <item type="id" name="tvHud" />

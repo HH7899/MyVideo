@@ -341,4 +341,88 @@ public class Store {
         }
         sp(c).edit().putString("history", arr.toString()).apply();
     }
+
+    /* ---------------- 下载任务（内存态落盘，重启可见） ---------------- */
+
+    public static synchronized void saveDlTasks(Context c, List<DlManager.Task> tasks) {
+        JSONArray arr = new JSONArray();
+        if (tasks != null) {
+            for (DlManager.Task t : tasks) {
+                if (t == null || t.url == null || t.url.length() == 0) {
+                    continue;
+                }
+                // 已完成的任务不再保留在下载队列
+                if (t.state == DlManager.DONE) {
+                    continue;
+                }
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("id", t.id);
+                    o.put("name", t.name);
+                    o.put("url", t.url);
+                    o.put("ref", t.referer);
+                    o.put("ua", t.ua);
+                    o.put("headers", t.headersJson);
+                    o.put("state", t.state);
+                    o.put("pct", t.pct);
+                    o.put("done", t.done);
+                    o.put("total", t.total);
+                    o.put("text", t.text);
+                    o.put("err", t.error);
+                    o.put("path", t.savedPath);
+                    o.put("part", t.partPath);
+                    o.put("seg", t.segDone);
+                    o.put("real", t.realName);
+                    o.put("ext", t.ext);
+                    arr.put(o);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        sp(c).edit().putString("dl_tasks", arr.toString()).apply();
+    }
+
+    public static synchronized List<DlManager.Task> loadDlTasks(Context c) {
+        List<DlManager.Task> out = new ArrayList<>();
+        try {
+            JSONArray arr = new JSONArray(sp(c).getString("dl_tasks", "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) {
+                    continue;
+                }
+                String url = o.optString("url");
+                if (url.length() == 0) {
+                    continue;
+                }
+                DlManager.Task t = new DlManager.Task(
+                        o.optLong("id", System.currentTimeMillis() + i),
+                        o.optString("name", "视频"),
+                        url,
+                        o.optString("ref"),
+                        o.optString("ua"),
+                        o.optString("headers"));
+                int st = o.optInt("state", DlManager.PAUSED);
+                // 进程重启后没有存活线程，运行中的任务按暂停态恢复
+                t.state = st == DlManager.RUNNING ? DlManager.PAUSED : st;
+                t.pct = o.optInt("pct", 0);
+                t.done = o.optLong("done", 0);
+                t.total = o.optLong("total", 0);
+                t.text = o.optString("text", "准备中…");
+                t.error = o.optString("err");
+                t.savedPath = o.optString("path");
+                t.partPath = o.optString("part");
+                t.segDone = o.optInt("seg", 0);
+                t.realName = o.optString("real");
+                t.ext = o.optString("ext", ".mp4");
+                out.add(t);
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    public static void clearDlTasks(Context c) {
+        sp(c).edit().remove("dl_tasks").apply();
+    }
 }

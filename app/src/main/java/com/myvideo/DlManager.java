@@ -41,15 +41,46 @@ public class DlManager {
         public volatile String savedPath;
         public volatile HttpURLConnection conn;
 
+        /** 半成品 .part 绝对路径（续传用） */
+        public volatile String partPath;
+        /** HLS 已完成分片数（断点续传用） */
+        public volatile int segDone = 0;
+        /** 用户可见的显示名（不含后缀，重命名后更新） */
+        public volatile String realName;
+        /** 最终后缀：.mp4 / .ts */
+        public volatile String ext = ".mp4";
+
         private volatile boolean cancel = false;
+        private long prevDone = 0;
+        private long prevTime = 0;
+        private long lastSpeed = 0;
 
         Task(long id, String name, String url, String referer, String ua, String headersJson) {
             this.id = id;
             this.name = name == null ? "视频" : name;
+            this.realName = stripExt(this.name);
             this.url = url;
             this.referer = referer;
             this.ua = ua;
             this.headersJson = headersJson;
+        }
+
+        /** 去掉文件名后缀 */
+        public static String stripExt(String n) {
+            if (n == null) {
+                return "";
+            }
+            int dot = n.lastIndexOf('.');
+            if (dot > 0) {
+                return n.substring(0, dot);
+            }
+            return n;
+        }
+
+        /** 页面展示用名 */
+        public String displayName() {
+            String rn = realName == null || realName.length() == 0 ? stripExt(name) : realName;
+            return rn;
         }
 
         public boolean isPaused() {
@@ -108,10 +139,18 @@ public class DlManager {
             if (state == PAUSED) {
                 return "已暂停 · " + text;
             }
-            if (total > 0) {
-                return text + "  " + (int) (done * 100 / total) + "%  " + human(done) + " / " + human(total);
+            // 运行中：按最近一次采样估算瞬时速度
+            long now = System.currentTimeMillis();
+            if (prevTime > 0 && now - prevTime >= 600) {
+                lastSpeed = (done - prevDone) * 1000 / (now - prevTime);
             }
-            return text;
+            prevDone = done;
+            prevTime = now;
+            String speed = lastSpeed > 0 ? "  ·  " + human(lastSpeed) + "/s" : "";
+            if (total > 0) {
+                return text + "  " + (int) (done * 100 / total) + "%  " + human(done) + " / " + human(total) + speed;
+            }
+            return text + speed;
         }
 
         public int progressValue() {
@@ -132,6 +171,18 @@ public class DlManager {
 
     public static synchronized List<Task> list() {
         return new ArrayList<Task>(TASKS);
+    }
+
+    /** 进程重启后从本地恢复任务列表（conn 等运行态字段不恢复） */
+    public static synchronized void restore(List<Task> tasks) {
+        TASKS.clear();
+        if (tasks != null) {
+            for (Task t : tasks) {
+                if (t != null && t.url != null && t.url.length() > 0) {
+                    TASKS.add(t);
+                }
+            }
+        }
     }
 
     public static synchronized Task find(long id) {
