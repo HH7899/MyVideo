@@ -10,6 +10,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -811,6 +812,7 @@ public class MainActivity extends Activity implements JsBridge.Listener {
     }
 
     private void playLocal(FileItem f) {
+        Log.i("MV", "playLocal file=" + (f.file == null ? "null" : f.file.getAbsolutePath()) + " path=" + f.path);
         Intent i = new Intent(this, LocalPlayerActivity.class);
         if (f.file != null) {
             i.putExtra(LocalPlayerActivity.EXTRA_URI, FileShare.uriFor(f.file).toString());
