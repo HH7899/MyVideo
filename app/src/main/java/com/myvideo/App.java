@@ -49,6 +49,7 @@ public class App extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        ThemeUtil.cacheSystem(this);
         applyTheme(this);
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override
